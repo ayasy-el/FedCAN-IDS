@@ -11,6 +11,7 @@ import mlflow
 from mlflow.entities import Metric
 from mlflow.tracking import MlflowClient
 
+from utils.eval_reporting import compute_model_complexity
 from utils.mlflow_utils import init_dagshub, load_run_id, log_artifact_organized, write_model_report
 from utils.params import load_params
 
@@ -214,28 +215,45 @@ def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str 
             test_objects = [Metric(k, float(v), now_ts, 0) for k, v in test_m.items()]
             client.log_batch(active_id, metrics=test_objects)
 
-        # 4. Ensure Model Report artifact exists
+        # 4. Ensure Model Report artifact exists & compute Model Complexity (Size, FLOPs)
         model_report_path = Path("reports/model_summaries") / f"fl_{model_name}_model_report.txt"
-        if not model_report_path.exists():
-            model_report_path.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                from fl.models import get_model_and_dataset
-                val_path = processed_dir / "val.parquet"
+        best_model_ckpt = Path("checkpoints") / f"fl_{model_name}_best.keras"
+        try:
+            from fl.models import get_model_and_dataset
+            val_path = processed_dir / "val.parquet"
+            if val_path.exists():
                 model, _ = get_model_and_dataset(model_name, val_path, params, is_training=False)
-                write_model_report(
-                    path=model_report_path,
-                    model_name=f"fl_{model_name}",
-                    model=model,
-                    sections={
-                        "dataset": dataset_params,
-                        "split": params.get("split", {}),
-                        "federated": params.get("federated", {}),
-                        "model": params.get("model", {}).get(model_name, {}),
-                        "training": params.get("training", {}).get(model_name, {}),
-                    },
+                if not model_report_path.exists():
+                    model_report_path.parent.mkdir(parents=True, exist_ok=True)
+                    write_model_report(
+                        path=model_report_path,
+                        model_name=f"fl_{model_name}",
+                        model=model,
+                        sections={
+                            "dataset": dataset_params,
+                            "split": params.get("split", {}),
+                            "federated": params.get("federated", {}),
+                            "model": params.get("model", {}).get(model_name, {}),
+                            "training": params.get("training", {}).get(model_name, {}),
+                        },
+                    )
+                complexity = compute_model_complexity(
+                    model,
+                    model_path=best_model_ckpt if best_model_ckpt.exists() else None,
                 )
-            except Exception as e:
-                print(f"Notice: Could not auto-generate model report: {e}")
+                comp_objects = []
+                for ck in ("model_size_mb", "weights_size_mb", "flops"):
+                    if complexity.get(ck) is not None:
+                        comp_objects.append(Metric(ck, float(complexity[ck]), now_ts, 0))
+                if comp_objects:
+                    client.log_batch(active_id, metrics=comp_objects)
+                    print(
+                        f"[Sync] Logged complexity metrics: "
+                        f"Model size={complexity['model_size_mb']:.4f} MB, "
+                        f"FLOPs={complexity.get('flops')}"
+                    )
+        except Exception as e:
+            print(f"Notice: Could not compute model report / complexity: {e}")
 
         # 5. Collect and upload all artifacts
         reports_dir = Path("reports/metrics")

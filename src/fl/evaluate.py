@@ -15,9 +15,11 @@ from tensorflow import keras
 from data.task import validate_experiment
 from fl.models import get_model_and_dataset
 from utils.eval_reporting import (
+    benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
     calculate_confusion_matrices,
+    compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
     save_confusion_matrix_figure,
@@ -110,28 +112,28 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
 
     print(f"[Eval] Model loaded successfully from {model_path}")
 
-    # 3. Latency Benchmark
-    latency_samples = min(100, len(test_dataset.y))
-    latency_durations = []
-    if latency_samples > 0:
-        for idx in range(latency_samples):
-            w = test_dataset._window_at(idx)
-            # Handle tuple output differences across datasets
-            if isinstance(w, tuple) and len(w) == 2:
-                sample_input = [np.expand_dims(x, 0) for x in w]
-            elif isinstance(w, tuple) and len(w) == 4:
-                sample_input = [np.expand_dims(w[0], 0), np.expand_dims(w[1], 0)]
-            else:
-                sample_input = np.expand_dims(w, 0)
+    # 3. Latency & Complexity Benchmark
+    if len(test_dataset.y) > 0:
+        w = test_dataset._window_at(0)
+        if isinstance(w, tuple) and len(w) == 2:
+            sample_input = [np.expand_dims(x, 0) for x in w]
+        elif isinstance(w, tuple) and len(w) == 4:
+            sample_input = [np.expand_dims(w[0], 0), np.expand_dims(w[1], 0)]
+        else:
+            sample_input = np.expand_dims(w, 0)
 
-            t0 = perf_counter()
-            _ = model(sample_input, training=False)
-            latency_durations.append((perf_counter() - t0) * 1000.0)
-
-        mean_latency_ms = float(np.mean(latency_durations[5:])) if len(latency_durations) > 5 else float(np.mean(latency_durations))
-        print(f"[Eval] Single-sample inference latency: {mean_latency_ms:.4f} ms")
+        mean_latency_ms = benchmark_inference_time_ms(model, sample_input, warmup=10, runs=100)
+        print(f"[Eval] Single-sample inference time: {mean_latency_ms:.4f} ms")
     else:
         mean_latency_ms = None
+
+    complexity_metrics = compute_model_complexity(model, model_path=model_path)
+    print(
+        f"[Eval] Model size: {complexity_metrics['model_size_mb']:.4f} MB | "
+        f"Weights size: {complexity_metrics['weights_size_mb']:.4f} MB"
+    )
+    if complexity_metrics["flops"] is not None:
+        print(f"[Eval] FLOPs: {complexity_metrics['flops']:,}")
 
     # 4. Evaluate on Test Set
     test_tf = test_dataset.to_tf_dataset()
@@ -209,7 +211,9 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
             "model": model_params,
             "federated": fl_params,
             "parameter_counts": param_counts,
+            "inference_time_ms": mean_latency_ms,
             "mean_latency_ms": mean_latency_ms,
+            "model_complexity": complexity_metrics,
         },
     )
 
@@ -269,7 +273,14 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
             if k in test_metrics:
                 mlflow.log_metric(f"test_{k}", float(test_metrics[k]))
         if mean_latency_ms is not None:
+            mlflow.log_metric("inference_time_ms", float(mean_latency_ms))
             mlflow.log_metric("inference_latency_ms", float(mean_latency_ms))
+        if complexity_metrics.get("model_size_mb") is not None:
+            mlflow.log_metric("model_size_mb", float(complexity_metrics["model_size_mb"]))
+        if complexity_metrics.get("weights_size_mb") is not None:
+            mlflow.log_metric("weights_size_mb", float(complexity_metrics["weights_size_mb"]))
+        if complexity_metrics.get("flops") is not None:
+            mlflow.log_metric("flops", float(complexity_metrics["flops"]))
     print(f"[Eval] Attached evaluation results and artifacts to MLflow run {active_run_id}")
 
 

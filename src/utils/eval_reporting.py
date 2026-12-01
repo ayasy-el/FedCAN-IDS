@@ -193,6 +193,20 @@ def save_text_report(report: dict, path: str | Path):
     for key in ("loss", "accuracy", "precision_macro", "recall_macro", "f1_macro"):
         lines.append(f"{key:20}: {test[key]:.6f}")
 
+    efficiency_lines = []
+    latency_ms = report.get("inference_time_ms") or report.get("mean_latency_ms")
+    if latency_ms is not None:
+        efficiency_lines.append(f"{'Inference time (ms)':24}: {float(latency_ms):.4f}")
+    complexity = report.get("model_complexity") or {}
+    if complexity.get("model_size_mb") is not None:
+        efficiency_lines.append(f"{'Model size (MB)':24}: {float(complexity['model_size_mb']):.4f}")
+    if complexity.get("weights_size_mb") is not None:
+        efficiency_lines.append(f"{'Weights size (MB)':24}: {float(complexity['weights_size_mb']):.4f}")
+    if complexity.get("flops") is not None:
+        efficiency_lines.append(f"{'FLOPs':24}: {int(complexity['flops']):,}")
+    if efficiency_lines:
+        lines.extend(["", "MODEL COMPLEXITY & EFFICIENCY", "-----------------------------", *efficiency_lines])
+
     comparison = report.get("comparison")
     if comparison:
         lines.extend(["", "CHECKPOINT VS TEST", "-------------------"])
@@ -289,3 +303,98 @@ def log_evaluation_to_mlflow(
             log_artifact_organized(artifact_path)
 
     return run.info.run_id
+
+
+def compute_model_complexity(model, model_path: str | Path | None = None) -> dict:
+    """Compute Model size (MB), Weights size (MB), and FLOPs."""
+    import tensorflow as tf
+    from tensorflow.python.framework.convert_to_constants import (
+        convert_variables_to_constants_v2_as_graph,
+    )
+    from tensorflow.python.profiler.model_analyzer import profile
+    from tensorflow.python.profiler.option_builder import ProfileOptionBuilder
+
+    weights_bytes = sum(int(w.numpy().nbytes) for w in model.weights)
+    weights_size_mb = float(weights_bytes / (1024 * 1024))
+
+    if model_path is not None and Path(model_path).exists():
+        model_size_mb = float(Path(model_path).stat().st_size / (1024 * 1024))
+    else:
+        model_size_mb = weights_size_mb
+
+    flops_count = None
+
+    try:
+        if isinstance(model.input, dict):
+            input_specs = {
+                k: tf.TensorSpec([1, *v.shape[1:]], v.dtype)
+                for k, v in model.input.items()
+            }
+
+            @tf.function
+            def forward_fn(inputs_dict):
+                return model(inputs_dict, training=False)
+
+            concrete_func = forward_fn.get_concrete_function(input_specs)
+        else:
+            inputs_list = model.inputs if isinstance(model.inputs, (list, tuple)) else [model.inputs]
+            input_specs = [
+                tf.TensorSpec([1, *inp.shape[1:]], inp.dtype)
+                for inp in inputs_list
+            ]
+
+            @tf.function
+            def forward_fn(*args):
+                return model(list(args) if len(args) > 1 else args[0], training=False)
+
+            concrete_func = forward_fn.get_concrete_function(*input_specs)
+
+        _, graph_def = convert_variables_to_constants_v2_as_graph(concrete_func)
+        with tf.Graph().as_default() as graph:
+            tf.graph_util.import_graph_def(graph_def, name="")
+            opts = ProfileOptionBuilder.float_operation()
+            opts["output"] = "none"
+            prof = profile(
+                graph=graph,
+                run_meta=tf.compat.v1.RunMetadata(),
+                cmd="op",
+                options=opts,
+            )
+            flops_count = int(prof.total_float_ops)
+    except Exception as e:
+        print(f"Notice: Could not compute FLOPs: {e}")
+
+    return {
+        "model_size_mb": model_size_mb,
+        "weights_size_mb": weights_size_mb,
+        "flops": flops_count,
+    }
+
+
+def benchmark_inference_time_ms(
+    model,
+    sample_inputs,
+    warmup: int = 10,
+    runs: int = 100,
+) -> float:
+    """Measure single-sample inference latency (ms) using compiled tf.function."""
+    from time import perf_counter
+    import tensorflow as tf
+
+    @tf.function
+    def _infer(x):
+        return model(x, training=False)
+
+    # Warm-up runs (also triggers graph tracing)
+    for _ in range(warmup):
+        out = _infer(sample_inputs)
+        _ = out.numpy()
+
+    durations = []
+    for _ in range(runs):
+        t0 = perf_counter()
+        out = _infer(sample_inputs)
+        _ = out.numpy()
+        durations.append((perf_counter() - t0) * 1000.0)
+
+    return float(np.mean(durations))

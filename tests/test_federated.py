@@ -177,17 +177,36 @@ def test_evaluate_federated_model_mocked(tmp_path):
                 with patch("fl.evaluate.init_dagshub"):
                     with patch("fl.evaluate.mlflow"):
                         with patch("fl.evaluate.save_confusion_matrix_figure"):
-                            with patch("fl.evaluate.log_evaluation_to_mlflow") as mock_log_fl:
-                                mock_log_fl.return_value = "fake_run_123"
-                                params = {
-                                    "dataset": {"processed_dir": str(tmp_path)},
-                                    "split": {"window_size": 10},
-                                    "model": {},
-                                    "federated": {},
-                                    "mlflow": {},
-                                }
-                                evaluate_federated_model("hierarchical_transformer_gru", params)
-                                mock_model.evaluate.assert_called_once()
-                                mock_log_fl.assert_called_once()
+                            with patch("fl.evaluate.benchmark_inference_time_ms", return_value=2.5):
+                                with patch("fl.evaluate.compute_model_complexity", return_value={"model_size_mb": 0.1, "weights_size_mb": 0.05, "flops": 1000}):
+                                    with patch("fl.evaluate.log_evaluation_to_mlflow") as mock_log_fl:
+                                        mock_log_fl.return_value = "fake_run_123"
+                                        params = {
+                                            "dataset": {"processed_dir": str(tmp_path)},
+                                            "split": {"window_size": 10},
+                                            "model": {},
+                                            "federated": {},
+                                            "mlflow": {},
+                                        }
+                                        evaluate_federated_model("hierarchical_transformer_gru", params)
+                                        mock_model.evaluate.assert_called_once()
+                                        mock_log_fl.assert_called_once()
+
+
+def test_compute_model_complexity_and_inference_time():
+    from tensorflow import keras
+    from utils.eval_reporting import benchmark_inference_time_ms, compute_model_complexity
+
+    inputs = keras.Input(shape=(10,))
+    outputs = keras.layers.Dense(4)(inputs)
+    model = keras.Model(inputs, outputs)
+
+    comp = compute_model_complexity(model)
+    assert comp["model_size_mb"] > 0
+    assert comp["weights_size_mb"] > 0
+    assert comp["flops"] > 0
+
+    latency = benchmark_inference_time_ms(model, np.zeros((1, 10), dtype=np.float32), warmup=2, runs=5)
+    assert latency > 0
 
 
