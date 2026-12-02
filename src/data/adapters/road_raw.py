@@ -184,10 +184,10 @@ def _read_log(path: Path) -> pl.DataFrame:
 
 
 def select_files(files: list[Path], variant: str | None) -> list[Path]:
-    """Select one paper experiment without mixing fabrication and masquerade."""
-    if variant not in {"fabrication", "masquerade"}:
+    """Select ROAD attack captures for fabrication, masquerade, or combined."""
+    if variant not in {"fabrication", "masquerade", "combined"}:
         raise ValueError(
-            "ROAD requires dataset.variant='fabrication' or 'masquerade'"
+            "ROAD requires dataset.variant='fabrication', 'masquerade', or 'combined'"
         )
 
     selected = []
@@ -200,7 +200,7 @@ def select_files(files: list[Path], variant: str | None) -> list[Path]:
         if path.stem.startswith("accelerator_attack_"):
             continue
         is_masquerade = path.stem.endswith("_masquerade")
-        if (variant == "masquerade") == is_masquerade:
+        if variant == "combined" or (variant == "masquerade") == is_masquerade:
             selected.append(path)
     return sorted(selected)
 

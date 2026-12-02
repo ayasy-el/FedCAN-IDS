@@ -119,3 +119,38 @@ def test_survival_analysis_streaming():
         head_sample = df.head(10).collect()
         assert head_sample["row_id"].to_list() == list(range(10))
         assert head_sample["Arbitration_ID"].str.len_chars().max() == 3
+
+
+def test_road_combined_variant_selection_and_schema():
+    from data.adapters import road_raw
+    from data.prepare import _label_expr
+    from data.task import label_schema
+
+    sample_files = [
+        Path("data/raw/road/ambient/ambient_1.log"),
+        Path("data/raw/road/attacks/accelerator_attack_drive_1.log"),
+        Path("data/raw/road/attacks/fuzzing_attack_1.log"),
+        Path("data/raw/road/attacks/max_speedometer_attack_1.log"),
+        Path("data/raw/road/attacks/max_speedometer_attack_1_masquerade.log"),
+    ]
+
+    fab = road_raw.select_files(sample_files, "fabrication")
+    masq = road_raw.select_files(sample_files, "masquerade")
+    comb = road_raw.select_files(sample_files, "combined")
+
+    assert [p.name for p in fab] == ["fuzzing_attack_1.log", "max_speedometer_attack_1.log"]
+    assert [p.name for p in masq] == ["max_speedometer_attack_1_masquerade.log"]
+    assert [p.name for p in comb] == [
+        "fuzzing_attack_1.log",
+        "max_speedometer_attack_1.log",
+        "max_speedometer_attack_1_masquerade.log",
+    ]
+
+    schema = label_schema("road", "combined")
+    assert schema["num_classes"] == 7
+    assert schema["class_names"] == ["Normal", "MEC", "Fuzzing", "MS", "RLOn", "RLOff", "CS"]
+
+    df = pl.DataFrame({"attack_type": schema["class_names"]}).with_columns(
+        _label_expr("road", "combined").alias("Class")
+    )
+    assert df["Class"].to_list() == [0, 1, 2, 3, 4, 5, 6]

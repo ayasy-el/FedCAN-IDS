@@ -63,6 +63,11 @@ ROAD_SCHEMAS = {
         "class_names": ["Normal", "MEC", "MS", "RLOn", "RLOff", "CS"],
         "benign_labels": [0],
     },
+    "combined": {
+        "num_classes": 7,
+        "class_names": ["Normal", "MEC", "Fuzzing", "MS", "RLOn", "RLOff", "CS"],
+        "benign_labels": [0],
+    },
 }
 
 MODEL_CONTRACTS = {
@@ -93,8 +98,8 @@ def label_schema(name, variant=None):
             return ROAD_SCHEMAS[variant]
         except KeyError as exc:
             raise ValueError(
-                "label_schema='road' requires dataset.variant='fabrication' "
-                "or 'masquerade'"
+                "label_schema='road' requires dataset.variant='fabrication', "
+                "'masquerade', or 'combined'"
             ) from exc
     try:
         return LABEL_SCHEMAS[name]

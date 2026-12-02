@@ -84,11 +84,13 @@ def _label_expr(schema_name, variant=None):
     if schema_name == "HCRLCarHacking":
         return pl.col("attack_type").replace_strict(CAR_HACKING_SCENARIOS_IDS).cast(pl.UInt8)
     if schema_name == "road":
-        if variant == "fabrication":
+        if variant in {"fabrication", "combined"}:
             return pl.col("attack_type").replace_strict(ROAD_IDS).cast(pl.UInt8)
         if variant == "masquerade":
             return pl.col("attack_type").replace_strict(ROAD_MASQUERADE_IDS).cast(pl.UInt8)
-        raise ValueError("ROAD requires variant='fabrication' or 'masquerade'")
+        raise ValueError(
+            "ROAD requires variant='fabrication', 'masquerade', or 'combined'"
+        )
     if schema_name == "CANMIRGU":
         schema = label_schema(schema_name, variant)
         allowed = {name: index for index, name in enumerate(schema["class_names"])}
