@@ -36,9 +36,11 @@ from tensorflow import keras
 from data.can_st_transformer_dataset import CANSTTransformerDataset
 from model.can_st_transformer import build_can_st_transformer
 from utils.eval_reporting import (
+    benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
     calculate_confusion_matrices,
+    compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
     save_confusion_matrix_figure,
@@ -179,6 +181,23 @@ def main():
         batch_size=training_params["batch_size"],
         shuffle=False,
     )
+
+    # 2b. Inference Latency & Model Complexity Benchmark
+    if len(test_dataset) > 0:
+        sample_batch_x, _ = next(iter(test_dataset.to_tf_dataset()))
+        sample_input = tf.nest.map_structure(lambda t: t[:1], sample_batch_x)
+        mean_latency_ms = benchmark_inference_time_ms(model, sample_input, warmup=10, runs=100)
+        print(f"\nSingle-sample inference time: {mean_latency_ms:.4f} ms/sample")
+    else:
+        mean_latency_ms = None
+
+    complexity_metrics = compute_model_complexity(model, model_path=MODEL_PATH)
+    print(
+        f"Model size: {complexity_metrics['model_size_mb']:.4f} MB | "
+        f"Weights size: {complexity_metrics['weights_size_mb']:.4f} MB"
+    )
+    if complexity_metrics["flops"] is not None:
+        print(f"FLOPs: {complexity_metrics['flops']:,}")
 
     # 3. Helper to run batched inference
     def run_inference(dataset: CANSTTransformerDataset, target_indices=None):
@@ -540,6 +559,9 @@ def main():
         "cutoff_frames_enabled": use_cutoff,
         "window_size": window_size,
         "range_adjustment": range_adjustment,
+        "inference_time_ms": mean_latency_ms,
+        "mean_latency_ms": mean_latency_ms,
+        "model_complexity": complexity_metrics,
         "overall_attack_metrics": overall_attack_metrics,
         "per_attack_results": per_attack_results,
         "range_expansion_study": range_expansion_study,

@@ -20,9 +20,11 @@ from model.hat_ids import (
     parameter_counts,
 )
 from utils.eval_reporting import (
+    benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
     calculate_confusion_matrices,
+    compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
     save_confusion_matrix_figure,
@@ -173,34 +175,37 @@ print(f"\nModel loaded successfully: {MODEL_PATH}")
 
 
 # ==========================================================
-# Inference Latency Benchmark
+# Inference Latency & Model Complexity Benchmark
 # ==========================================================
 
-latency_batch_size = 1
-latency_samples = min(100, len(test_dataset.y))
-latency_durations = []
-if latency_samples > 0:
+if len(test_dataset.y) > 0:
     from data.hat_ids_dataset import compute_batch_tse
 
-    for idx in range(latency_samples):
-        tok, feat, ts = test_dataset._window_at(idx)
-        tok_b = np.expand_dims(tok, 0)
-        feat_b = np.expand_dims(feat, 0)
-        ts_b = np.expand_dims(ts, 0)
-        tse_b = compute_batch_tse(
-            ts_b,
-            alpha=test_dataset.alpha,
-            d_model=test_dataset.d_model,
-            p_positions=test_dataset._p_positions,
-            div_term=test_dataset._div_term,
-        )
-        t0 = perf_counter()
-        _ = model([tok_b, feat_b, tse_b], training=False)
-        latency_durations.append((perf_counter() - t0) * 1000.0)  # ms
-    mean_latency_ms = float(np.mean(latency_durations[5:]))  # warm-up skipped
-    print(f"\nSingle-sample inference latency: {mean_latency_ms:.4f} ms/sample")
+    tok, feat, ts = test_dataset._window_at(0)
+    tok_b = np.expand_dims(tok, 0)
+    feat_b = np.expand_dims(feat, 0)
+    ts_b = np.expand_dims(ts, 0)
+    tse_b = compute_batch_tse(
+        ts_b,
+        alpha=test_dataset.alpha,
+        d_model=test_dataset.d_model,
+        p_positions=test_dataset._p_positions,
+        div_term=test_dataset._div_term,
+    )
+    mean_latency_ms = benchmark_inference_time_ms(
+        model, [tok_b, feat_b, tse_b], warmup=10, runs=100
+    )
+    print(f"\nSingle-sample inference time: {mean_latency_ms:.4f} ms/sample")
 else:
     mean_latency_ms = None
+
+complexity_metrics = compute_model_complexity(model, model_path=MODEL_PATH)
+print(
+    f"Model size: {complexity_metrics['model_size_mb']:.4f} MB | "
+    f"Weights size: {complexity_metrics['weights_size_mb']:.4f} MB"
+)
+if complexity_metrics["flops"] is not None:
+    print(f"FLOPs: {complexity_metrics['flops']:,}")
 
 
 # ==========================================================
@@ -321,7 +326,9 @@ full_report = build_evaluation_report(
         "model": model_params,
         "training": training_params,
         "parameter_counts": param_counts,
+        "inference_time_ms": mean_latency_ms,
         "mean_latency_ms": mean_latency_ms,
+        "model_complexity": complexity_metrics,
     },
 )
 

@@ -298,6 +298,19 @@ def log_evaluation_to_mlflow(
         if run_id is None:
             print("WARNING: MLflow run ID tidak ditemukan -- memakai run baru.")
 
+        latency_ms = report.get("inference_time_ms") or report.get("mean_latency_ms")
+        if latency_ms is not None:
+            mlflow.log_metric("inference_time_ms", float(latency_ms))
+            mlflow.log_metric("inference_latency_ms", float(latency_ms))
+
+        complexity = report.get("model_complexity") or {}
+        if complexity.get("model_size_mb") is not None:
+            mlflow.log_metric("model_size_mb", float(complexity["model_size_mb"]))
+        if complexity.get("weights_size_mb") is not None:
+            mlflow.log_metric("weights_size_mb", float(complexity["weights_size_mb"]))
+        if complexity.get("flops") is not None:
+            mlflow.log_metric("flops", float(complexity["flops"]))
+
         log_artifact_organized(report_path, "reports")
         for artifact_path in artifact_paths:
             log_artifact_organized(artifact_path)

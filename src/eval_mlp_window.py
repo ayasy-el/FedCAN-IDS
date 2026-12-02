@@ -6,9 +6,11 @@ from tensorflow import keras
 
 from data.mlp_window_dataset import MLPWindowDataset
 from utils.eval_reporting import (
+    benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
     calculate_confusion_matrices,
+    compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
     save_confusion_matrix_figure,
@@ -122,6 +124,28 @@ print(f"\nModel loaded successfully: {MODEL_PATH}")
 
 
 # ==========================================================
+# Inference Latency & Model Complexity Benchmark
+# ==========================================================
+
+if len(test_dataset.y) > 0:
+    import tensorflow as tf
+    sample_batch_x, _ = next(iter(test_tf))
+    sample_input = tf.nest.map_structure(lambda t: t[:1], sample_batch_x)
+    mean_latency_ms = benchmark_inference_time_ms(model, sample_input, warmup=10, runs=100)
+    print(f"\nSingle-sample inference time: {mean_latency_ms:.4f} ms/sample")
+else:
+    mean_latency_ms = None
+
+complexity_metrics = compute_model_complexity(model, model_path=MODEL_PATH)
+print(
+    f"Model size: {complexity_metrics['model_size_mb']:.4f} MB | "
+    f"Weights size: {complexity_metrics['weights_size_mb']:.4f} MB"
+)
+if complexity_metrics["flops"] is not None:
+    print(f"FLOPs: {complexity_metrics['flops']:,}")
+
+
+# ==========================================================
 # Compile and evaluate
 # ==========================================================
 
@@ -230,6 +254,11 @@ full_report = build_evaluation_report(
     class_names=CLASS_NAMES,
     best_training_report=best_training_report,
     test_classification_report=test_metrics["classification_report"],
+    extra={
+        "inference_time_ms": mean_latency_ms,
+        "mean_latency_ms": mean_latency_ms,
+        "model_complexity": complexity_metrics,
+    },
 )
 save_json_report(full_report, METRICS_JSON_PATH)
 save_text_report(full_report, METRICS_TEXT_PATH)
