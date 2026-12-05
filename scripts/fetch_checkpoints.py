@@ -4,12 +4,15 @@
 import argparse
 import os
 import shutil
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import mlflow
 from mlflow.tracking import MlflowClient
 
-from src.utils.mlflow_utils import init_dagshub
+from utils.mlflow_utils import init_dagshub
 
 RUN_NAME_TO_PREFIX = {
     # road
