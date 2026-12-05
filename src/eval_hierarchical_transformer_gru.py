@@ -66,11 +66,12 @@ window_size = int(split.get("window_size", 20))
 TRAIN_PATH = f"{dataset_params['processed_dir']}/train.parquet"
 TEST_PATH = f"{dataset_params['processed_dir']}/test.parquet"
 VAL_PATH = f"{dataset_params['processed_dir']}/val.parquet"
-MODEL_PATH = "checkpoints/hierarchical_transformer_gru_best.keras"
+CHECKPOINT_DIR = os.environ.get("CHECKPOINT_DIR", "checkpoints")
+MODEL_PATH = os.path.join(CHECKPOINT_DIR, "hierarchical_transformer_gru_best.keras")
 BEST_TRAINING_METRICS_PATH = (
     "reports/metrics/hierarchical_transformer_gru_best_training_metrics.json"
 )
-RUN_ID_PATH = "checkpoints/hierarchical_transformer_gru_mlflow_run_id.txt"
+RUN_ID_PATH = os.path.join(CHECKPOINT_DIR, "hierarchical_transformer_gru_mlflow_run_id.txt")
 CLASS_NAMES = task["class_names"]
 
 REPORTS_METRICS_DIR = Path("reports/metrics")

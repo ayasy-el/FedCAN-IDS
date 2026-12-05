@@ -58,9 +58,10 @@ window_size = int(split["window_size"])
 TRAIN_PATH = f"{dataset_params['processed_dir']}/train.parquet"
 TEST_PATH = f"{dataset_params['processed_dir']}/test.parquet"
 VAL_PATH = f"{dataset_params['processed_dir']}/val.parquet"
-MODEL_PATH = "checkpoints/can_ae_transformer_best.keras"
+CHECKPOINT_DIR = os.environ.get("CHECKPOINT_DIR", "checkpoints")
+MODEL_PATH = os.path.join(CHECKPOINT_DIR, "can_ae_transformer_best.keras")
 BEST_TRAINING_METRICS_PATH = "reports/metrics/can_ae_transformer_best_training_metrics.json"
-RUN_ID_PATH = "checkpoints/can_ae_transformer_mlflow_run_id.txt"
+RUN_ID_PATH = os.path.join(CHECKPOINT_DIR, "can_ae_transformer_mlflow_run_id.txt")
 CLASS_NAMES = task["class_names"]
 
 REPORTS_METRICS_DIR = Path("reports/metrics")

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import mlflow
@@ -45,10 +46,11 @@ mlflow_params = load_params("mlflow")
 
 TEST_PATH = f"{dataset_params['processed_dir']}/test.parquet"
 TRAIN_PATH = f"{dataset_params['processed_dir']}/train.parquet"
-MODEL_PATH = "checkpoints/mlp_window_best.keras"
-NORMALIZE_STATS_PATH = "checkpoints/mlp_window_norm_stats.json"
+CHECKPOINT_DIR = os.environ.get("CHECKPOINT_DIR", "checkpoints")
+MODEL_PATH = os.path.join(CHECKPOINT_DIR, "mlp_window_best.keras")
+NORMALIZE_STATS_PATH = os.path.join(CHECKPOINT_DIR, "mlp_window_norm_stats.json")
 BEST_TRAINING_METRICS_PATH = "reports/metrics/mlp_window_best_training_metrics.json"
-RUN_ID_PATH = "checkpoints/mlp_window_mlflow_run_id.txt"
+RUN_ID_PATH = os.path.join(CHECKPOINT_DIR, "mlp_window_mlflow_run_id.txt")
 CLASS_NAMES = task["class_names"]
 SAMPLE_SIZE = None
 SAMPLE_SEED = 42
