@@ -27,7 +27,7 @@ from utils.eval_reporting import (
     save_text_report,
     stratified_sample_indices,
 )
-from utils.mlflow_utils import init_dagshub, load_run_id, write_model_report, get_experiment_name
+from utils.mlflow_utils import init_mlflow, load_run_id, write_model_report, get_experiment_name, get_tracking_uri
 from utils.params import load_params
 
 
@@ -35,7 +35,7 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
     if params is None:
         params = load_params()
 
-    init_dagshub()
+    init_mlflow()
 
     dataset_params = params["dataset"]
     task = validate_experiment(params, model_name)
@@ -67,7 +67,7 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
     test_cm_path = reports_figures_dir / f"fl_{model_name}_test_confusion_matrix.png"
     test_cm_counts_path = reports_figures_dir / f"fl_{model_name}_test_confusion_matrix_counts.png"
 
-    tracking_uri = mlflow_params.get("tracking_uri", "mlruns")
+    tracking_uri = get_tracking_uri(mlflow_params)
     mlflow.set_tracking_uri(tracking_uri)
     experiment_name = get_experiment_name(mlflow_params)
     mlflow.set_experiment(experiment_name)

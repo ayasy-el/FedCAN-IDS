@@ -144,7 +144,7 @@ def create_fit_metrics_aggregation_fn(model_name: str = "hierarchical_transforme
             f1_text = f", f1={float(f1_val):.4f}" if f1_val is not None else ""
             details.append(f"Client {cid} (loss={c_loss:.4f}, acc={c_acc:.4f}{f1_text})")
 
-            # Per-client curves for DagsHub
+            # Per-client curves for MLflow
             if cid != "?":
                 client_metrics_to_log[f"client_{cid}_loss"] = float(c_loss)
                 client_metrics_to_log[f"client_{cid}_accuracy"] = float(c_acc)

@@ -48,15 +48,15 @@ from utils.eval_reporting import (
     save_text_report,
     stratified_sample_indices,
 )
-from utils.mlflow_utils import init_dagshub, load_run_id, get_experiment_name
+from utils.mlflow_utils import init_mlflow, load_run_id, get_experiment_name, get_tracking_uri
 from utils.params import load_params
 from data.task import validate_experiment
 
-# Initialize DagsHub / MLflow tracking
+# Initialize MLflow tracking
 try:
-    init_dagshub()
+    init_mlflow()
 except Exception as e:
-    print(f"DagsHub init skipped: {e}")
+    print(f"MLflow init skipped: {e}")
 
 
 def compute_attack_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
@@ -140,9 +140,7 @@ def main():
     )
     TEST_ROC_CURVE_PATH = REPORTS_FIGURES_DIR / "can_st_transformer_test_roc_curve.png"
 
-    tracking_uri = mlflow_params.get("tracking_uri", "mlruns")
-    if not os.environ.get("DAGSHUB_USER_TOKEN") and "dagshub.com" in str(tracking_uri):
-        tracking_uri = "mlruns"
+    tracking_uri = get_tracking_uri(mlflow_params)
     mlflow.set_tracking_uri(tracking_uri)
     try:
         mlflow.set_experiment(

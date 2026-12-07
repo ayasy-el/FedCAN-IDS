@@ -1,4 +1,4 @@
-"""Imperative utility to sync all local epoch metrics, round metrics, and artifacts from completed FL runs to DagsHub MLflow."""
+"""Imperative utility to sync all local epoch metrics, round metrics, and artifacts from completed FL runs to MLflow."""
 
 import argparse
 import csv
@@ -12,7 +12,7 @@ from mlflow.entities import Metric
 from mlflow.tracking import MlflowClient
 
 from utils.eval_reporting import compute_model_complexity
-from utils.mlflow_utils import init_dagshub, load_run_id, log_artifact_organized, write_model_report, get_experiment_name, generate_run_name
+from utils.mlflow_utils import init_mlflow, load_run_id, log_artifact_organized, write_model_report, get_experiment_name, generate_run_name, get_tracking_uri
 from utils.params import load_params
 
 
@@ -113,14 +113,14 @@ def save_local_epochs_recap(local_epochs: list[dict], model_name: str) -> tuple[
 
 
 def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str = "log.txt") -> None:
-    """Sync all local epoch metrics, round history, and artifacts directly to DagsHub MLflow."""
+    """Sync all local epoch metrics, round history, and artifacts directly to MLflow."""
     params = load_params()
-    init_dagshub()
+    init_mlflow()
 
     dataset_params = params["dataset"]
     processed_dir = Path(dataset_params["processed_dir"])
     mlflow_params = params.get("mlflow", {})
-    tracking_uri = mlflow_params.get("tracking_uri", "https://dagshub.com/ayasy-el/FedCAN-IDS.mlflow")
+    tracking_uri = get_tracking_uri(mlflow_params)
     experiment_name = get_experiment_name(mlflow_params)
 
     mlflow.set_tracking_uri(tracking_uri)
@@ -196,7 +196,7 @@ def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str 
             chunk_size = 500
             for i in range(0, len(metric_objects), chunk_size):
                 client.log_batch(active_id, metrics=metric_objects[i : i + chunk_size])
-            print(f"[Sync] Successfully logged {len(metric_objects):,} local epoch curve points to DagsHub MLflow.")
+            print(f"[Sync] Successfully logged {len(metric_objects):,} local epoch curve points to MLflow.")
 
         # 2. Log Server Centralized Evaluation per Round
         rounds = parsed.get("rounds", {})
@@ -291,13 +291,13 @@ def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str 
             else:
                 print(f"  [Notice] File not on disk (skipped): {path_obj}")
 
-        print(f"\n[Sync] Successfully uploaded {uploaded_count} artifacts to DagsHub MLflow run: {active_id}")
+        print(f"\n[Sync] Successfully uploaded {uploaded_count} artifacts to MLflow run: {active_id}")
         run_clean_uri = tracking_uri.removesuffix(".mlflow")
         print(f"[Sync] View run at: {run_clean_uri}.mlflow/#/experiments/18/runs/{active_id}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Sync FL artifacts to DagsHub")
+    parser = argparse.ArgumentParser(description="Sync FL artifacts to MLflow")
     parser.add_argument("--model", type=str, default="hierarchical_transformer_gru", help="Model name")
     parser.add_argument("--log", type=str, default="log.txt", help="Log file path")
     args = parser.parse_args()

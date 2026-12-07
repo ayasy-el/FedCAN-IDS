@@ -50,121 +50,46 @@ def is_colab() -> bool:
         return False
 
 
-def _apply_dagshub_token(token: str) -> None:
-    """Set environment variables and module configs for DagsHub and MLflow."""
-    os.environ["DAGSHUB_USER_TOKEN"] = token
-    os.environ["DAGSHUB_TOKEN"] = token
-    os.environ["MLFLOW_TRACKING_USERNAME"] = token
-    os.environ["MLFLOW_TRACKING_PASSWORD"] = token
-    try:
-        import dagshub.common.config as dagshub_config
+def get_tracking_uri(
+    mlflow_params: dict | None = None, default: str = "http://localhost:5000"
+) -> str:
+    """Resolve MLflow tracking URI (env MLFLOW_TRACKING_URI > params.yaml > default)."""
+    env_uri = os.environ.get("MLFLOW_TRACKING_URI")
+    if env_uri:
+        return env_uri
+    if mlflow_params is None:
+        from utils.params import load_params
 
-        dagshub_config.token = token
-    except Exception:
-        pass
+        mlflow_params = load_params("mlflow")
+    return mlflow_params.get("tracking_uri") or default
 
 
-def setup_kaggle_dagshub_credentials() -> bool:
+def init_mlflow(
+    mlflow_params: dict | None = None,
+    experiment_name: str | None = None,
+) -> str:
     """
-    If running inside Kaggle environment, retrieve credentials from Kaggle Secrets
-    and set environment variables for DagsHub and MLflow.
+    Initialize MLflow tracking URI and optional experiment from params.yaml
+    or environment variables (MLFLOW_TRACKING_URI).
     """
-    if not is_kaggle():
-        return False
+    os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "120")
+    os.environ.setdefault("MLFLOW_ARTIFACT_UPLOAD_DOWNLOAD_TIMEOUT", "600")
 
-    try:
-        from kaggle_secrets import UserSecretsClient
+    if mlflow_params is None:
+        try:
+            from utils.params import load_params
 
-        user_secrets = UserSecretsClient()
-        dagshub_token = None
-        for secret_name in ("DAGSHUB_TOKEN", "DAGSHUB_USER_TOKEN"):
-            try:
-                dagshub_token = user_secrets.get_secret(secret_name)
-                if dagshub_token:
-                    break
-            except Exception:
-                continue
+            mlflow_params = load_params("mlflow")
+        except Exception:
+            mlflow_params = {}
 
-        if dagshub_token:
-            _apply_dagshub_token(dagshub_token)
-            return True
-        else:
-            print(
-                "Warning: Running on Kaggle, but DAGSHUB_TOKEN was not found in Kaggle Secrets."
-            )
-    except Exception as e:
-        print(f"Warning: Failed to retrieve DAGSHUB_TOKEN from Kaggle Secrets: {e}")
-    return False
+    tracking_uri = get_tracking_uri(mlflow_params)
+    mlflow.set_tracking_uri(tracking_uri)
 
+    if experiment_name:
+        mlflow.set_experiment(experiment_name)
 
-def setup_colab_dagshub_credentials() -> bool:
-    """
-    If running inside Google Colab environment, retrieve credentials from
-    google.colab.userdata and set environment variables for DagsHub and MLflow.
-    """
-    if not is_colab():
-        return False
-
-    try:
-        from google.colab import userdata
-
-        dagshub_token = None
-        for secret_name in ("DAGSHUB_TOKEN", "DAGSHUB_USER_TOKEN"):
-            try:
-                dagshub_token = userdata.get(secret_name)
-                if dagshub_token:
-                    break
-            except Exception:
-                continue
-
-        if dagshub_token:
-            _apply_dagshub_token(dagshub_token)
-            return True
-        else:
-            print(
-                "Warning: Running on Google Colab, but DAGSHUB_TOKEN was not found in Colab Secrets."
-            )
-    except Exception as e:
-        print(f"Warning: Failed to retrieve DAGSHUB_TOKEN from Google Colab userdata: {e}")
-    return False
-
-
-def setup_cloud_credentials() -> bool:
-    """
-    Auto-detect cloud environment (Kaggle or Google Colab) and configure
-    DagsHub credentials from secrets. If not running in cloud, do nothing.
-    """
-    if is_kaggle():
-        return setup_kaggle_dagshub_credentials()
-    if is_colab():
-        return setup_colab_dagshub_credentials()
-    return False
-
-
-# Auto-detect cloud environment on import to configure secrets if available
-setup_cloud_credentials()
-
-
-def init_dagshub(
-    repo_owner: str = "ayasy-el",
-    repo_name: str = "FedCAN-IDS",
-    mlflow: bool = True,
-    **kwargs,
-):
-    """
-    Initialize DagsHub with cloud secret support if in Kaggle or Colab,
-    otherwise fallback to default DagsHub initialization.
-    """
-    setup_cloud_credentials()
-    import dagshub
-
-    return dagshub.init(
-        repo_owner=repo_owner, repo_name=repo_name, mlflow=mlflow, **kwargs
-    )
-
-
-setup_dagshub = init_dagshub
-setup_dagshub_credentials = setup_cloud_credentials
+    return tracking_uri
 
 
 

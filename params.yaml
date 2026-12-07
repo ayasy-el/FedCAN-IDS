@@ -129,8 +129,8 @@ training:
     learning_rate: 0.001
 
 mlflow:
-  tracking_uri: "https://dagshub.com/ayasy-el/FedCAN-IDS.mlflow"
-  experiment: "canmirgu"
+  tracking_uri: "http://localhost:5000"
+  experiment: "ayasy/canmirgu"
   run_name_style: "descriptive"
 
 federated:

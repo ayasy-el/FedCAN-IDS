@@ -174,7 +174,7 @@ def test_evaluate_federated_model_mocked(tmp_path):
 
         with patch("fl.evaluate.get_model_and_dataset", return_value=(mock_model, mock_dataset)):
             with patch("fl.evaluate.validate_experiment", return_value={"num_classes": 2, "class_names": ["Normal", "Attack"]}):
-                with patch("fl.evaluate.init_dagshub"):
+                with patch("fl.evaluate.init_mlflow"):
                     with patch("fl.evaluate.mlflow"):
                         with patch("fl.evaluate.save_confusion_matrix_figure"):
                             with patch("fl.evaluate.benchmark_inference_time_ms", return_value=2.5):

@@ -9,18 +9,19 @@ from utils.metrics import MacroF1Score, MacroPrecision, MacroRecall
 from utils.mlflow_utils import (
     BestEpochMetrics,
     MlflowEpochLogger,
-    init_dagshub,
+    init_mlflow,
     log_artifact_organized,
     save_run_id,
     setup_device_strategy,
     write_model_report,
     get_experiment_name,
     generate_run_name,
+    get_tracking_uri,
 )
 from utils.params import load_params
 from data.task import validate_experiment
 
-init_dagshub()
+init_mlflow()
 
 
 # ==========================================================
@@ -109,7 +110,7 @@ write_model_report(
 # MLflow tracking
 # ==========================================================
 
-mlflow.set_tracking_uri(mlflow_params["tracking_uri"])
+mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(get_experiment_name(mlflow_params))
 with mlflow.start_run(run_name=generate_run_name("mlp_window")) as run:
     save_run_id(run.info.run_id, "checkpoints/mlp_window_mlflow_run_id.txt")

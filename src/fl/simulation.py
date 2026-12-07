@@ -23,12 +23,13 @@ from fl.models import get_model_and_dataset
 from fl.partition import partition_windows
 from fl.server import create_fedavg_strategy, get_eval_fn
 from utils.mlflow_utils import (
-    init_dagshub,
+    init_mlflow,
     log_artifact_organized,
     save_run_id,
     write_model_report,
     get_experiment_name,
     generate_run_name,
+    get_tracking_uri,
 )
 from utils.params import load_params
 
@@ -49,9 +50,9 @@ def run_federated_simulation(model_name: str = "hierarchical_transformer_gru", p
     batch_size = int(fl_params.get("batch_size", 32))
     fraction_fit = float(fl_params.get("fraction_fit", 1.0))
 
-    # Initialize DagsHub / MLflow
-    init_dagshub()
-    tracking_uri = mlflow_params.get("tracking_uri", "mlruns")
+    # Initialize MLflow
+    init_mlflow()
+    tracking_uri = get_tracking_uri(mlflow_params)
     mlflow.set_tracking_uri(tracking_uri)
     experiment_name = get_experiment_name(mlflow_params)
     mlflow.set_experiment(experiment_name)

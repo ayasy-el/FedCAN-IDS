@@ -32,12 +32,12 @@ from utils.eval_reporting import (
     save_text_report,
     stratified_sample_indices,
 )
-from utils.mlflow_utils import init_dagshub, load_run_id, get_experiment_name
+from utils.mlflow_utils import init_mlflow, load_run_id, get_experiment_name, get_tracking_uri
 from utils.metrics import MacroF1Score, MacroPrecision, MacroRecall
 from utils.params import load_params
 from data.task import validate_experiment
 
-init_dagshub()
+init_mlflow()
 
 
 # ==========================================================
@@ -82,7 +82,7 @@ TEST_CONFUSION_MATRIX_COUNTS_PATH = (
     REPORTS_FIGURES_DIR / "hat_ids_test_confusion_matrix_counts.png"
 )
 
-mlflow.set_tracking_uri(mlflow_params["tracking_uri"])
+mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(
     get_experiment_name(mlflow_params)
 )
