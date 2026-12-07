@@ -17,6 +17,7 @@ from utils.mlflow_utils import (
     get_experiment_name,
     generate_run_name,
     get_tracking_uri,
+    log_standard_params,
 )
 from utils.params import load_params
 from data.task import validate_experiment
@@ -114,8 +115,7 @@ mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(get_experiment_name(mlflow_params))
 with mlflow.start_run(run_name=generate_run_name("mlp_window")) as run:
     save_run_id(run.info.run_id, "checkpoints/mlp_window_mlflow_run_id.txt")
-    mlflow.log_params({f"model.{key}": value for key, value in model_params.items()})
-    mlflow.log_params({f"training.{key}": value for key, value in training.items()})
+    log_standard_params("mlp_window", model)
     log_artifact_organized(report_path, "reports/model_summaries")
     callbacks = [
             keras.callbacks.ModelCheckpoint(

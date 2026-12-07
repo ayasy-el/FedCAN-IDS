@@ -273,7 +273,6 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
             if k in test_metrics:
                 mlflow.log_metric(f"test_{k}", float(test_metrics[k]))
         if mean_latency_ms is not None:
-            mlflow.log_metric("inference_time_ms", float(mean_latency_ms))
             mlflow.log_metric("inference_latency_ms", float(mean_latency_ms))
         if complexity_metrics.get("model_size_mb") is not None:
             mlflow.log_metric("model_size_mb", float(complexity_metrics["model_size_mb"]))

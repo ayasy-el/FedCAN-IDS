@@ -325,9 +325,6 @@ run_id = log_evaluation_to_mlflow(
         METRICS_TEXT_PATH,
     ],
 )
-if mean_latency_ms is not None:
-    with mlflow.start_run(run_id=run_id):
-        mlflow.log_metric("inference_latency_ms", mean_latency_ms)
 
 print(f"Metrik evaluasi di-log ke MLflow run: {run_id}")
 print("\nEvaluation successfully finished and logged.")

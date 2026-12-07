@@ -298,9 +298,14 @@ def log_evaluation_to_mlflow(
         if run_id is None:
             print("WARNING: MLflow run ID tidak ditemukan -- memakai run baru.")
 
+        test_report = report.get("test") if isinstance(report.get("test"), dict) else report
+        for metric_key in ("accuracy", "precision_macro", "recall_macro", "f1_macro", "loss"):
+            metric_val = test_report.get(metric_key)
+            if metric_val is not None:
+                mlflow.log_metric(f"test_{metric_key}", float(metric_val))
+
         latency_ms = report.get("inference_time_ms") or report.get("mean_latency_ms")
         if latency_ms is not None:
-            mlflow.log_metric("inference_time_ms", float(latency_ms))
             mlflow.log_metric("inference_latency_ms", float(latency_ms))
 
         complexity = report.get("model_complexity") or {}

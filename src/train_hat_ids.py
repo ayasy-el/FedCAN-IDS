@@ -24,6 +24,7 @@ from utils.mlflow_utils import (
     get_experiment_name,
     generate_run_name,
     get_tracking_uri,
+    log_standard_params,
 )
 from utils.params import load_params
 from data.task import validate_experiment
@@ -145,10 +146,7 @@ mlflow.set_experiment(
 )
 with mlflow.start_run(run_name=generate_run_name("hat_ids")) as run:
     save_run_id(run.info.run_id, run_id_path)
-    mlflow.log_params({f"model.{key}": value for key, value in model_params.items()})
-    mlflow.log_params({f"training.{key}": value for key, value in training.items()})
-    mlflow.log_params({f"split.{key}": value for key, value in split.items()})
-    mlflow.log_params(parameter_counts(model))
+    log_standard_params("hat_ids", model, extra_params=parameter_counts(model))
     log_artifact_organized(report_path, "reports/model_summaries")
 
     callbacks = [

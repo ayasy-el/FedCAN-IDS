@@ -304,6 +304,60 @@ def generate_run_name(
     return f"{model_name}_{dataset_name}_{strategy}_{ts}"
 
 
+def log_standard_params(
+    model_name: str,
+    model: keras.Model | None = None,
+    params: dict | None = None,
+    is_federated: bool = False,
+    extra_params: dict | None = None,
+) -> None:
+    """Log consistent dataset, split, model, training, federated, and parameter count params to MLflow."""
+    if params is None:
+        from utils.params import load_params
+
+        params = load_params()
+
+    payload: dict = {"model_name": model_name}
+
+    dataset_cfg = params.get("dataset", {})
+    for key in ("name", "variant", "ingest_adapter"):
+        if key in dataset_cfg and dataset_cfg[key] is not None:
+            payload[f"dataset.{key}"] = dataset_cfg[key]
+
+    for key, value in params.get("split", {}).items():
+        payload[f"split.{key}"] = value
+
+    for key, value in params.get("model", {}).get(model_name, {}).items():
+        payload[f"model.{key}"] = value
+
+    for key, value in params.get("training", {}).get(model_name, {}).items():
+        payload[f"training.{key}"] = value
+
+    if is_federated:
+        payload["fl_strategy"] = "FedAvg"
+        for key, value in params.get("federated", {}).items():
+            payload[f"federated.{key}"] = value
+
+    if model is not None:
+        total_p = int(model.count_params())
+        trainable_p = int(sum(int(w.numpy().size) for w in model.trainable_weights))
+        non_trainable_p = int(
+            sum(int(w.numpy().size) for w in model.non_trainable_weights)
+        )
+        payload["total_parameters"] = total_p
+        payload["trainable_parameters"] = trainable_p
+        payload["non_trainable_parameters"] = non_trainable_p
+
+    if extra_params:
+        payload.update(extra_params)
+
+    clean_payload = {
+        k: (str(v)[:500] if v is not None else "None")
+        for k, v in payload.items()
+    }
+    mlflow.log_params(clean_payload)
+
+
 def save_run_id(run_id: str, path: str) -> None:
     """Persist the active MLflow run ID for later use by evaluation scripts."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)

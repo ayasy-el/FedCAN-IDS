@@ -10,6 +10,7 @@ from utils.mlflow_utils import (
     get_experiment_name,
     get_tracking_uri,
     init_mlflow,
+    log_standard_params,
 )
 
 
@@ -59,3 +60,24 @@ def test_generate_run_name_styles():
     assert generate_run_name("tct_ids", params, style="hyperparam").startswith(
         "tct_ids_ep50_bs32_lr0.001_"
     )
+
+
+def test_log_standard_params():
+    params = {
+        "dataset": {"name": "CAN-MIRGU", "variant": "extended"},
+        "split": {"strategy": "stratified_random", "window_size": 64},
+        "model": {"mlp": {"can_id_bits": 11}},
+        "training": {"mlp": {"batch_size": 32, "epochs": 50}},
+        "federated": {"num_clients": 5, "num_rounds": 20},
+    }
+    with patch("mlflow.log_params") as mock_log:
+        log_standard_params("mlp", model=None, params=params, is_federated=True)
+        mock_log.assert_called_once()
+        logged = mock_log.call_args[0][0]
+        assert logged["model_name"] == "mlp"
+        assert logged["dataset.name"] == "CAN-MIRGU"
+        assert logged["split.window_size"] == "64"
+        assert logged["model.can_id_bits"] == "11"
+        assert logged["training.epochs"] == "50"
+        assert logged["federated.num_clients"] == "5"
+        assert logged["fl_strategy"] == "FedAvg"

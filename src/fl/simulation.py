@@ -30,6 +30,7 @@ from utils.mlflow_utils import (
     get_experiment_name,
     generate_run_name,
     get_tracking_uri,
+    log_standard_params,
 )
 from utils.params import load_params
 
@@ -163,15 +164,12 @@ def run_federated_simulation(model_name: str = "hierarchical_transformer_gru", p
 
     with mlflow.start_run(run_name=generate_run_name(model_name, params, is_federated=True)) as run:
         save_run_id(run.info.run_id, str(run_id_path))
-        mlflow.log_params({
-            "model": model_name,
-            "fl_strategy": "FedAvg",
-            "num_clients": num_clients,
-            "num_rounds": num_rounds,
-            "local_epochs": local_epochs,
-            "batch_size": batch_size,
-            "fraction_fit": fraction_fit,
-        })
+        log_standard_params(
+            model_name,
+            model=base_model,
+            params=params,
+            is_federated=True,
+        )
         # Log pre-training artifacts
         log_artifact_organized(model_report_path, "reports/model_summaries")
         partition_summary_path = federated_dir / "partition_summary.json"
