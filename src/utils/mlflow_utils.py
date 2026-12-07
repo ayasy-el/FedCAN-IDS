@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import mlflow
@@ -288,6 +290,93 @@ class BestEpochMetrics(keras.callbacks.Callback):
                     step=self.best_epoch,
                 )
             log_artifact_organized(self.output_path, "metrics")
+
+
+def get_experiment_name(
+    mlflow_params: dict | None = None, default: str = "canmirgu"
+) -> str:
+    """Resolve the single MLflow experiment name from params.yaml."""
+    if mlflow_params is None:
+        from utils.params import load_params
+
+        mlflow_params = load_params("mlflow")
+    return mlflow_params.get("experiment") or default
+
+
+def _get_git_short_sha() -> str:
+    """Return short git commit hash if available, otherwise 'nogit'."""
+    try:
+        return (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+            )
+            .strip()
+            or "nogit"
+        )
+    except Exception:
+        return "nogit"
+
+
+def generate_run_name(
+    model_name: str,
+    params: dict | None = None,
+    is_federated: bool = False,
+    style: str | None = None,
+) -> str:
+    """
+    Generate a descriptive automatic MLflow run name.
+
+    Supported `mlflow.run_name_style` values in params.yaml:
+    - "descriptive" (default): e.g. fl_tct_ids_can-mirgu_r20-c5_20261207-1910
+    - "compact":     e.g. fl_tct_ids_can-mirgu_20261207-1910
+    - "hyperparam":  e.g. tct_ids_lr0.001_bs32_ep50_20261207-1910
+    - "git":         e.g. fl_tct_ids_can-mirgu_a1b2c3d_20261207-1910
+    """
+    if params is None:
+        from utils.params import load_params
+
+        params = load_params()
+
+    mlflow_cfg = params.get("mlflow", {})
+    chosen_style = style or mlflow_cfg.get("run_name_style", "descriptive")
+
+    dataset_cfg = params.get("dataset", {})
+    dataset_name = str(dataset_cfg.get("name", "dataset")).lower().replace(" ", "-")
+    split_cfg = params.get("split", {})
+    train_cfg = params.get("training", {}).get(model_name, {})
+    fl_cfg = params.get("federated", {})
+
+    mode_prefix = "fl_" if is_federated else ""
+    ts = datetime.now().strftime("%Y%m%d-%H%M")
+
+    if chosen_style == "compact":
+        return f"{mode_prefix}{model_name}_{dataset_name}_{ts}"
+
+    if chosen_style == "hyperparam":
+        lr = train_cfg.get("learning_rate", "na")
+        bs = fl_cfg.get("batch_size") if is_federated else train_cfg.get("batch_size", "na")
+        if is_federated:
+            rounds = fl_cfg.get("num_rounds", "na")
+            clients = fl_cfg.get("num_clients", "na")
+            return f"fl_{model_name}_r{rounds}-c{clients}_bs{bs}_lr{lr}_{ts}"
+        epochs = train_cfg.get("epochs", "na")
+        return f"{model_name}_ep{epochs}_bs{bs}_lr{lr}_{ts}"
+
+    if chosen_style == "git":
+        sha = _get_git_short_sha()
+        return f"{mode_prefix}{model_name}_{dataset_name}_{sha}_{ts}"
+
+    # Default: "descriptive"
+    if is_federated:
+        rounds = fl_cfg.get("num_rounds", "?")
+        clients = fl_cfg.get("num_clients", "?")
+        local_ep = fl_cfg.get("local_epochs", "?")
+        return f"fl_{model_name}_{dataset_name}_r{rounds}-c{clients}-ep{local_ep}_{ts}"
+
+    strategy = split_cfg.get("strategy", "split")
+    return f"{model_name}_{dataset_name}_{strategy}_{ts}"
 
 
 def save_run_id(run_id: str, path: str) -> None:

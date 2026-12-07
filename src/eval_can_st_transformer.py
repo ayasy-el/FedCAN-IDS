@@ -48,7 +48,7 @@ from utils.eval_reporting import (
     save_text_report,
     stratified_sample_indices,
 )
-from utils.mlflow_utils import init_dagshub, load_run_id
+from utils.mlflow_utils import init_dagshub, load_run_id, get_experiment_name
 from utils.params import load_params
 from data.task import validate_experiment
 
@@ -146,7 +146,7 @@ def main():
     mlflow.set_tracking_uri(tracking_uri)
     try:
         mlflow.set_experiment(
-            mlflow_params.get("experiment_can_st_transformer", "can_st_transformer")
+            get_experiment_name(mlflow_params)
         )
     except Exception as e:
         print(f"MLflow experiment setup notice: {e}")

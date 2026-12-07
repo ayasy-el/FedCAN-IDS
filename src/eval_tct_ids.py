@@ -27,7 +27,7 @@ from utils.eval_reporting import (
     save_json_report,
     save_text_report,
 )
-from utils.mlflow_utils import init_dagshub, load_run_id
+from utils.mlflow_utils import init_dagshub, load_run_id, get_experiment_name
 from utils.metrics import MacroF1Score, MacroPrecision, MacroRecall
 from utils.params import load_params
 from data.task import validate_experiment
@@ -78,7 +78,7 @@ TEST_CONFUSION_MATRIX_COUNTS_PATH = (
 
 mlflow.set_tracking_uri(mlflow_params["tracking_uri"])
 mlflow.set_experiment(
-    mlflow_params.get("experiment_tct_ids", "can_ids_tct")
+    get_experiment_name(mlflow_params)
 )
 
 

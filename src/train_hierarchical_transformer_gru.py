@@ -23,6 +23,8 @@ from utils.mlflow_utils import (
     save_run_id,
     setup_device_strategy,
     write_model_report,
+    get_experiment_name,
+    generate_run_name,
 )
 from utils.params import load_params
 from data.task import validate_experiment
@@ -136,12 +138,9 @@ write_model_report(
 
 mlflow.set_tracking_uri(mlflow_params["tracking_uri"])
 mlflow.set_experiment(
-    mlflow_params.get(
-        "experiment_hierarchical_transformer_gru",
-        "can_ids_hierarchical_transformer_gru",
-    )
+    get_experiment_name(mlflow_params)
 )
-with mlflow.start_run() as run:
+with mlflow.start_run(run_name=generate_run_name("hierarchical_transformer_gru")) as run:
     save_run_id(run.info.run_id, run_id_path)
     mlflow.log_params({f"model.{key}": value for key, value in model_params.items()})
     mlflow.log_params({f"training.{key}": value for key, value in training.items()})

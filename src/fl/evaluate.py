@@ -27,7 +27,7 @@ from utils.eval_reporting import (
     save_text_report,
     stratified_sample_indices,
 )
-from utils.mlflow_utils import init_dagshub, load_run_id, write_model_report
+from utils.mlflow_utils import init_dagshub, load_run_id, write_model_report, get_experiment_name
 from utils.params import load_params
 
 
@@ -69,7 +69,7 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
 
     tracking_uri = mlflow_params.get("tracking_uri", "mlruns")
     mlflow.set_tracking_uri(tracking_uri)
-    experiment_name = mlflow_params.get("experiment_fl", "federated_can_ids")
+    experiment_name = get_experiment_name(mlflow_params)
     mlflow.set_experiment(experiment_name)
 
     # 1. Load Datasets

@@ -12,7 +12,7 @@ from mlflow.entities import Metric
 from mlflow.tracking import MlflowClient
 
 from utils.eval_reporting import compute_model_complexity
-from utils.mlflow_utils import init_dagshub, load_run_id, log_artifact_organized, write_model_report
+from utils.mlflow_utils import init_dagshub, load_run_id, log_artifact_organized, write_model_report, get_experiment_name, generate_run_name
 from utils.params import load_params
 
 
@@ -121,7 +121,7 @@ def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str 
     processed_dir = Path(dataset_params["processed_dir"])
     mlflow_params = params.get("mlflow", {})
     tracking_uri = mlflow_params.get("tracking_uri", "https://dagshub.com/ayasy-el/FedCAN-IDS.mlflow")
-    experiment_name = mlflow_params.get("experiment_fl", "federated_can_ids")
+    experiment_name = get_experiment_name(mlflow_params)
 
     mlflow.set_tracking_uri(tracking_uri)
     try:
@@ -144,7 +144,7 @@ def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str 
     else:
         print("\n[Sync] No existing run ID found; creating new MLflow run.")
 
-    with mlflow.start_run(run_id=run_id, run_name=f"fl_{model_name}") as run:
+    with mlflow.start_run(run_id=run_id, run_name=generate_run_name(model_name, params, is_federated=True)) as run:
         active_id = run.info.run_id
 
         # Update run_id_file

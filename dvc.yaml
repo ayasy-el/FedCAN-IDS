@@ -61,7 +61,7 @@ stages:
       - split
       - model.mlp
       - training.mlp
-      - mlflow.experiment_mlp
+      - mlflow.experiment
     outs:
       - checkpoints/mlp_best.keras:
           cache: false
@@ -92,7 +92,7 @@ stages:
       - prepare
       - model.mlp
       - training.mlp
-      - mlflow.experiment_mlp
+      - mlflow.experiment
     metrics:
       - reports/metrics/mlp_classification_report.json:
           cache: false
@@ -127,7 +127,7 @@ stages:
       - split
       - model.mlp_window
       - training.mlp_window
-      - mlflow.experiment_mlp_window
+      - mlflow.experiment
     outs:
       - checkpoints/mlp_window_best.keras:
           cache: false
@@ -160,7 +160,7 @@ stages:
       - prepare
       - model.mlp_window
       - training.mlp_window
-      - mlflow.experiment_mlp_window
+      - mlflow.experiment
     metrics:
       - reports/metrics/mlp_window_classification_report.json:
           cache: false
@@ -195,7 +195,7 @@ stages:
       - split
       - model.can_bigrubert
       - training.can_bigrubert
-      - mlflow.experiment_can_bigrubert
+      - mlflow.experiment
     outs:
       - checkpoints/can_bigrubert_best.keras:
           cache: false
@@ -229,7 +229,7 @@ stages:
       - split
       - model.can_bigrubert
       - training.can_bigrubert
-      - mlflow.experiment_can_bigrubert
+      - mlflow.experiment
     metrics:
       - reports/metrics/can_bigrubert_classification_report.json:
           cache: false
@@ -264,7 +264,7 @@ stages:
       - split
       - model.can_ae_transformer
       - training.can_ae_transformer
-      - mlflow.experiment_can_ae_transformer
+      - mlflow.experiment
     outs:
       - checkpoints/can_ae_transformer_best.keras:
           cache: false
@@ -298,7 +298,7 @@ stages:
       - split
       - model.can_ae_transformer
       - training.can_ae_transformer
-      - mlflow.experiment_can_ae_transformer
+      - mlflow.experiment
     metrics:
       - reports/metrics/can_ae_transformer_classification_report.json:
           cache: false
@@ -332,7 +332,7 @@ stages:
       - split
       - model.can_st_transformer
       - training.can_st_transformer
-      - mlflow.experiment_can_st_transformer
+      - mlflow.experiment
     outs:
       - checkpoints/can_st_transformer_best.keras:
           cache: false
@@ -364,7 +364,7 @@ stages:
       - split
       - model.can_st_transformer
       - training.can_st_transformer
-      - mlflow.experiment_can_st_transformer
+      - mlflow.experiment
     metrics:
       - reports/metrics/can_st_transformer_classification_report.json:
           cache: false
@@ -401,7 +401,7 @@ stages:
       - split
       - model.tct_ids
       - training.tct_ids
-      - mlflow.experiment_tct_ids
+      - mlflow.experiment
     outs:
       - checkpoints/tct_ids_best.keras:
           cache: false
@@ -437,7 +437,7 @@ stages:
       - split
       - model.tct_ids
       - training.tct_ids
-      - mlflow.experiment_tct_ids
+      - mlflow.experiment
     metrics:
       - reports/metrics/tct_ids_classification_report.json:
           cache: false
@@ -472,7 +472,7 @@ stages:
       - split
       - model.cnn_lstm
       - training.cnn_lstm
-      - mlflow.experiment_cnn_lstm
+      - mlflow.experiment
     outs:
       - checkpoints/cnn_lstm_best.keras:
           cache: false
@@ -508,7 +508,7 @@ stages:
       - split
       - model.cnn_lstm
       - training.cnn_lstm
-      - mlflow.experiment_cnn_lstm
+      - mlflow.experiment
     metrics:
       - reports/metrics/cnn_lstm_classification_report.json:
           cache: false
@@ -543,7 +543,7 @@ stages:
       - split
       - model.transformer_gru
       - training.transformer_gru
-      - mlflow.experiment_transformer_gru
+      - mlflow.experiment
     outs:
       - checkpoints/transformer_gru_best.keras:
           cache: false
@@ -579,7 +579,7 @@ stages:
       - split
       - model.transformer_gru
       - training.transformer_gru
-      - mlflow.experiment_transformer_gru
+      - mlflow.experiment
     metrics:
       - reports/metrics/transformer_gru_classification_report.json:
           cache: false
@@ -614,7 +614,7 @@ stages:
       - split
       - model.hierarchical_transformer_gru
       - training.hierarchical_transformer_gru
-      - mlflow.experiment_hierarchical_transformer_gru
+      - mlflow.experiment
     outs:
       - checkpoints/hierarchical_transformer_gru_best.keras:
           cache: false
@@ -650,7 +650,7 @@ stages:
       - split
       - model.hierarchical_transformer_gru
       - training.hierarchical_transformer_gru
-      - mlflow.experiment_hierarchical_transformer_gru
+      - mlflow.experiment
     metrics:
       - reports/metrics/hierarchical_transformer_gru_classification_report.json:
           cache: false
@@ -685,7 +685,7 @@ stages:
       - split
       - model.hat_ids
       - training.hat_ids
-      - mlflow.experiment_hat_ids
+      - mlflow.experiment
     outs:
       - checkpoints/hat_ids_best.keras:
           cache: false
@@ -721,7 +721,7 @@ stages:
       - split
       - model.hat_ids
       - training.hat_ids
-      - mlflow.experiment_hat_ids
+      - mlflow.experiment
     metrics:
       - reports/metrics/hat_ids_classification_report.json:
           cache: false
@@ -765,7 +765,7 @@ stages:
       - federated
       - model.hierarchical_transformer_gru
       - training.hierarchical_transformer_gru.learning_rate
-      - mlflow.experiment_fl
+      - mlflow.experiment
     outs:
       - checkpoints/fl_hierarchical_transformer_gru_best.keras:
           cache: false
@@ -803,7 +803,7 @@ stages:
       - prepare
       - model.hierarchical_transformer_gru
       - federated
-      - mlflow.experiment_fl
+      - mlflow.experiment
     metrics:
       - reports/metrics/fl_hierarchical_transformer_gru_classification_report.json:
           cache: false
@@ -835,7 +835,7 @@ stages:
       - federated
       - model.cnn_lstm
       - training.cnn_lstm.learning_rate
-      - mlflow.experiment_fl
+      - mlflow.experiment
     outs:
       - checkpoints/fl_cnn_lstm_best.keras:
           cache: false
@@ -871,7 +871,7 @@ stages:
       - prepare
       - model.cnn_lstm
       - federated
-      - mlflow.experiment_fl
+      - mlflow.experiment
     metrics:
       - reports/metrics/fl_cnn_lstm_classification_report.json:
           cache: false

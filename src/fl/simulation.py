@@ -27,6 +27,8 @@ from utils.mlflow_utils import (
     log_artifact_organized,
     save_run_id,
     write_model_report,
+    get_experiment_name,
+    generate_run_name,
 )
 from utils.params import load_params
 
@@ -51,7 +53,7 @@ def run_federated_simulation(model_name: str = "hierarchical_transformer_gru", p
     init_dagshub()
     tracking_uri = mlflow_params.get("tracking_uri", "mlruns")
     mlflow.set_tracking_uri(tracking_uri)
-    experiment_name = mlflow_params.get("experiment_fl", "federated_can_ids")
+    experiment_name = get_experiment_name(mlflow_params)
     mlflow.set_experiment(experiment_name)
 
     # Output paths
@@ -158,7 +160,7 @@ def run_federated_simulation(model_name: str = "hierarchical_transformer_gru", p
         client_resources = {"num_cpus": 1, "num_gpus": 0.0}
         print("[Simulation] Running clients on CPU")
 
-    with mlflow.start_run(run_name=f"fl_{model_name}") as run:
+    with mlflow.start_run(run_name=generate_run_name(model_name, params, is_federated=True)) as run:
         save_run_id(run.info.run_id, str(run_id_path))
         mlflow.log_params({
             "model": model_name,

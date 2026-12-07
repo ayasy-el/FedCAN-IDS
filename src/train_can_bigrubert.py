@@ -20,6 +20,8 @@ from utils.mlflow_utils import (
     save_run_id,
     setup_device_strategy,
     write_model_report,
+    get_experiment_name,
+    generate_run_name,
 )
 from utils.params import load_params
 from data.task import validate_experiment
@@ -127,8 +129,8 @@ write_model_report(
 # ==========================================================
 
 mlflow.set_tracking_uri(mlflow_params["tracking_uri"])
-mlflow.set_experiment(mlflow_params["experiment_can_bigrubert"])
-with mlflow.start_run() as run:
+mlflow.set_experiment(get_experiment_name(mlflow_params))
+with mlflow.start_run(run_name=generate_run_name("can_bigrubert")) as run:
     save_run_id(run.info.run_id, run_id_path)
     mlflow.log_params({f"split.{key}": value for key, value in split.items()})
     mlflow.log_params({f"model.{key}": value for key, value in model_params.items()})
