@@ -86,6 +86,15 @@ model:
     gru_hidden_size: 32
     rolling_w: 50
     label_rule: any_attack
+  hierarchical_cross_attn_gru:
+    num_features: 5
+    d_model: 16
+    num_heads: 2
+    dim_feedforward: 32
+    dropout: 0.2
+    gru_hidden_size: 32
+    rolling_w: 50
+    label_rule: any_attack
 
 training:
   can_ae_transformer:
@@ -124,6 +133,10 @@ training:
     epochs: 50
     learning_rate: 0.001
   hierarchical_transformer_gru:
+    batch_size: 32
+    epochs: 50
+    learning_rate: 0.001
+  hierarchical_cross_attn_gru:
     batch_size: 32
     epochs: 50
     learning_rate: 0.001
