@@ -19,7 +19,7 @@ from utils.eval_reporting import (
     benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
-    calculate_confusion_matrices,
+    calculate_confusion_matrix_counts,
     compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
@@ -72,9 +72,6 @@ METRICS_TEXT_PATH = REPORTS_METRICS_DIR / "tct_ids_classification_report.txt"
 TRAIN_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "tct_ids_train_confusion_matrix.png"
 VAL_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "tct_ids_val_confusion_matrix.png"
 TEST_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "tct_ids_test_confusion_matrix.png"
-TEST_CONFUSION_MATRIX_COUNTS_PATH = (
-    REPORTS_FIGURES_DIR / "tct_ids_test_confusion_matrix_counts.png"
-)
 
 mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(
@@ -211,29 +208,27 @@ if len(val_dataset.y):
 else:
     val_predictions = np.empty(0, dtype=np.int64)
 
-train_counts, train_matrix = calculate_confusion_matrices(
+train_counts = calculate_confusion_matrix_counts(
     train_dataset.y, train_predictions, len(CLASS_NAMES)
 )
-val_counts, val_matrix = calculate_confusion_matrices(
+val_counts = calculate_confusion_matrix_counts(
     val_dataset.y, val_predictions, len(CLASS_NAMES)
 )
-test_counts, test_matrix = calculate_confusion_matrices(
+test_counts = calculate_confusion_matrix_counts(
     y_true, y_pred, len(CLASS_NAMES)
 )
 
 save_confusion_matrix_figure(
-    train_matrix,
+    train_counts,
     TRAIN_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "TCT-IDS Train Confusion Matrix",
-    percentage=True,
 )
 save_confusion_matrix_figure(
-    val_matrix,
+    val_counts,
     VAL_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "TCT-IDS Validation Confusion Matrix",
-    percentage=True,
 )
 
 
@@ -263,17 +258,9 @@ print(test_metrics["classification_report_text"])
 
 save_confusion_matrix_figure(
     test_counts,
-    TEST_CONFUSION_MATRIX_COUNTS_PATH,
-    CLASS_NAMES,
-    "TCT-IDS Test Confusion Matrix Counts",
-    percentage=False,
-)
-save_confusion_matrix_figure(
-    test_matrix,
     TEST_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "TCT-IDS Test Confusion Matrix",
-    percentage=True,
 )
 
 
@@ -313,7 +300,6 @@ run_id = log_evaluation_to_mlflow(
     report=full_report,
     report_path=METRICS_JSON_PATH,
     artifact_paths=[
-        TEST_CONFUSION_MATRIX_COUNTS_PATH,
         TEST_CONFUSION_MATRIX_PATH,
         TRAIN_CONFUSION_MATRIX_PATH,
         VAL_CONFUSION_MATRIX_PATH,

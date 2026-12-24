@@ -277,7 +277,6 @@ def sync_fl_run(model_name: str = "hierarchical_transformer_gru", log_file: str 
             (reports_dir / f"fl_{model_name}_classification_report.txt", "reports"),
             # Confusion Matrix Figures
             (figures_dir / f"fl_{model_name}_test_confusion_matrix.png", "figures/confusion_matrices"),
-            (figures_dir / f"fl_{model_name}_test_confusion_matrix_counts.png", "figures/confusion_matrices"),
             (figures_dir / f"fl_{model_name}_train_confusion_matrix.png", "figures/confusion_matrices"),
             (figures_dir / f"fl_{model_name}_val_confusion_matrix.png", "figures/confusion_matrices"),
         ]

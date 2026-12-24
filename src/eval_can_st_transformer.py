@@ -39,7 +39,7 @@ from utils.eval_reporting import (
     benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
-    calculate_confusion_matrices,
+    calculate_confusion_matrix_counts,
     compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
@@ -135,9 +135,6 @@ def main():
     TRAIN_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "can_st_transformer_train_confusion_matrix.png"
     VAL_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "can_st_transformer_val_confusion_matrix.png"
     TEST_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "can_st_transformer_test_confusion_matrix.png"
-    TEST_CONFUSION_MATRIX_COUNTS_PATH = (
-        REPORTS_FIGURES_DIR / "can_st_transformer_test_confusion_matrix_counts.png"
-    )
     TEST_ROC_CURVE_PATH = REPORTS_FIGURES_DIR / "can_st_transformer_test_roc_curve.png"
 
     tracking_uri = get_tracking_uri(mlflow_params)
@@ -412,46 +409,33 @@ def main():
     else:
         y_pred_tr = np.empty(0, dtype=int)
 
-    train_cm_counts, train_cm_pct = (
-        calculate_confusion_matrices(y_true_tr, y_pred_tr, len(CLASS_NAMES))
-        if len(y_true_tr) > 0
-        else (np.zeros((2, 2), dtype=int), np.zeros((2, 2), dtype=float))
+    train_cm_counts = calculate_confusion_matrix_counts(
+        y_true_tr, y_pred_tr, len(CLASS_NAMES)
     )
-    val_cm_counts = np.zeros((2, 2), dtype=int)
-    val_cm_pct = np.zeros((2, 2), dtype=float)
+    val_cm_counts = np.zeros((len(CLASS_NAMES), len(CLASS_NAMES)), dtype=int)
 
     save_confusion_matrix_figure(
-        train_cm_pct,
+        train_cm_counts,
         TRAIN_CONFUSION_MATRIX_PATH,
         CLASS_NAMES,
         "CAN ST-Transformer Train Confusion Matrix",
-        percentage=True,
     )
     save_confusion_matrix_figure(
-        val_cm_pct,
+        val_cm_counts,
         VAL_CONFUSION_MATRIX_PATH,
         CLASS_NAMES,
         "CAN ST-Transformer Validation Confusion Matrix",
-        percentage=True,
     )
 
-    # Save Test Confusion Matrices
-    test_cm_counts, test_cm_pct = calculate_confusion_matrices(
+    # Save the test confusion matrix
+    test_cm_counts = calculate_confusion_matrix_counts(
         labels_all, y_pred_all, len(CLASS_NAMES)
     )
     save_confusion_matrix_figure(
         test_cm_counts,
-        TEST_CONFUSION_MATRIX_COUNTS_PATH,
-        CLASS_NAMES,
-        "CAN ST-Transformer Test Confusion Matrix Counts",
-        percentage=False,
-    )
-    save_confusion_matrix_figure(
-        test_cm_pct,
         TEST_CONFUSION_MATRIX_PATH,
         CLASS_NAMES,
         "CAN ST-Transformer Test Confusion Matrix",
-        percentage=True,
     )
 
     # 7. Multi-Scenario ROC Curves Plot (Figures 12, 13, 14 in Paper)
@@ -641,7 +625,6 @@ def main():
             mlflow_metrics[f"{short_name}_roc_auc"] = m["roc_auc"]
 
     artifact_paths = [
-        TEST_CONFUSION_MATRIX_COUNTS_PATH,
         TEST_CONFUSION_MATRIX_PATH,
         TRAIN_CONFUSION_MATRIX_PATH,
         VAL_CONFUSION_MATRIX_PATH,

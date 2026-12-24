@@ -18,7 +18,7 @@ from utils.eval_reporting import (
     benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
-    calculate_confusion_matrices,
+    calculate_confusion_matrix_counts,
     compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
@@ -65,7 +65,6 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
     train_cm_path = reports_figures_dir / f"fl_{model_name}_train_confusion_matrix.png"
     val_cm_path = reports_figures_dir / f"fl_{model_name}_val_confusion_matrix.png"
     test_cm_path = reports_figures_dir / f"fl_{model_name}_test_confusion_matrix.png"
-    test_cm_counts_path = reports_figures_dir / f"fl_{model_name}_test_confusion_matrix_counts.png"
 
     tracking_uri = get_tracking_uri(mlflow_params)
     mlflow.set_tracking_uri(tracking_uri)
@@ -148,37 +147,33 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
     y_pred = np.argmax(np.asarray(predictions), axis=-1)
 
     # 5. Confusion Matrices
-    test_cm_counts, test_cm = calculate_confusion_matrices(y_true, y_pred, len(class_names))
+    test_cm_counts = calculate_confusion_matrix_counts(y_true, y_pred, len(class_names))
     save_confusion_matrix_figure(
-        test_cm,
+        test_cm_counts,
         test_cm_path,
         class_names,
         f"FL {model_name} Test Confusion Matrix",
-        percentage=True,
-    )
-    save_confusion_matrix_figure(
-        test_cm_counts,
-        test_cm_counts_path,
-        class_names,
-        f"FL {model_name} Test Confusion Matrix (Counts)",
-        percentage=False,
     )
 
     # Train / Val sample confusion matrices
     sample_size = 5000
     train_sample_idx = stratified_sample_indices(train_dataset.y, sample_size, 42)
     train_preds = np.argmax(model.predict(train_dataset.to_tf_dataset(train_sample_idx), verbose=0), axis=-1)
-    _, train_cm = calculate_confusion_matrices(train_dataset.y[train_sample_idx], train_preds, len(class_names))
+    train_cm_counts = calculate_confusion_matrix_counts(
+        train_dataset.y[train_sample_idx], train_preds, len(class_names)
+    )
     save_confusion_matrix_figure(
-        train_cm, train_cm_path, class_names, f"FL {model_name} Train Confusion Matrix", percentage=True
+        train_cm_counts, train_cm_path, class_names, f"FL {model_name} Train Confusion Matrix"
     )
 
     if len(val_dataset.y) > 0:
         val_sample_idx = stratified_sample_indices(val_dataset.y, sample_size, 43)
         val_preds = np.argmax(model.predict(val_dataset.to_tf_dataset(val_sample_idx), verbose=0), axis=-1)
-        _, val_cm = calculate_confusion_matrices(val_dataset.y[val_sample_idx], val_preds, len(class_names))
+        val_cm_counts = calculate_confusion_matrix_counts(
+            val_dataset.y[val_sample_idx], val_preds, len(class_names)
+        )
         save_confusion_matrix_figure(
-            val_cm, val_cm_path, class_names, f"FL {model_name} Val Confusion Matrix", percentage=True
+            val_cm_counts, val_cm_path, class_names, f"FL {model_name} Val Confusion Matrix"
         )
 
     # 6. Classification Metrics Report
@@ -241,7 +236,6 @@ def evaluate_federated_model(model_name: str = "hierarchical_transformer_gru", p
 
     # Collect all evaluation, pre-training, and training artifacts to upload
     all_artifacts = [
-        test_cm_counts_path,
         test_cm_path,
         train_cm_path,
         val_cm_path,

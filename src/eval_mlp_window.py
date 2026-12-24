@@ -9,7 +9,7 @@ from utils.eval_reporting import (
     benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
-    calculate_confusion_matrices,
+    calculate_confusion_matrix_counts,
     compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
@@ -63,9 +63,6 @@ METRICS_TEXT_PATH = REPORTS_METRICS_DIR / "mlp_window_classification_report.txt"
 TRAIN_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "mlp_window_train_confusion_matrix.png"
 VAL_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "mlp_window_val_confusion_matrix.png"
 TEST_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "mlp_window_test_confusion_matrix.png"
-TEST_CONFUSION_MATRIX_COUNTS_PATH = (
-    REPORTS_FIGURES_DIR / "mlp_window_test_confusion_matrix_counts.png"
-)
 
 mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(get_experiment_name(mlflow_params))
@@ -181,29 +178,27 @@ if len(val_dataset.y):
 else:
     val_sample_indices = np.empty(0, dtype=np.int64)
     val_sample_predictions = np.empty(0, dtype=np.int64)
-train_confusion_matrix_counts, train_confusion_matrix = calculate_confusion_matrices(
+train_confusion_matrix_counts = calculate_confusion_matrix_counts(
     train_dataset.y[train_sample_indices],
     train_sample_predictions,
     len(CLASS_NAMES),
 )
-val_confusion_matrix_counts, val_confusion_matrix = calculate_confusion_matrices(
+val_confusion_matrix_counts = calculate_confusion_matrix_counts(
     val_dataset.y[val_sample_indices],
     val_sample_predictions,
     len(CLASS_NAMES),
 )
 save_confusion_matrix_figure(
-    train_confusion_matrix,
+    train_confusion_matrix_counts,
     TRAIN_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "MLP Window Train Confusion Matrix",
-    percentage=True,
 )
 save_confusion_matrix_figure(
-    val_confusion_matrix,
+    val_confusion_matrix_counts,
     VAL_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "MLP Window Validation Confusion Matrix",
-    percentage=True,
 )
 print(f"Train confusion matrix disimpan ke: {TRAIN_CONFUSION_MATRIX_PATH}")
 print(f"Validation confusion matrix disimpan ke: {VAL_CONFUSION_MATRIX_PATH}")
@@ -222,24 +217,16 @@ for key in ("accuracy", "precision_macro", "recall_macro", "f1_macro"):
 print("\nClassification Report\n")
 print(test_metrics["classification_report_text"])
 
-test_confusion_matrix_counts, test_confusion_matrix = calculate_confusion_matrices(
+test_confusion_matrix_counts = calculate_confusion_matrix_counts(
     y_true, y_pred, len(CLASS_NAMES)
 )
 print("\nConfusion Matrix")
 print(test_confusion_matrix_counts)
 save_confusion_matrix_figure(
     test_confusion_matrix_counts,
-    TEST_CONFUSION_MATRIX_COUNTS_PATH,
-    CLASS_NAMES,
-    "MLP Window Test Confusion Matrix Counts",
-    percentage=False,
-)
-save_confusion_matrix_figure(
-    test_confusion_matrix,
     TEST_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "MLP Window Test Confusion Matrix",
-    percentage=True,
 )
 
 
@@ -275,7 +262,6 @@ run_id = log_evaluation_to_mlflow(
     report=full_report,
     report_path=METRICS_JSON_PATH,
     artifact_paths=[
-        TEST_CONFUSION_MATRIX_COUNTS_PATH,
         TEST_CONFUSION_MATRIX_PATH,
         TRAIN_CONFUSION_MATRIX_PATH,
         VAL_CONFUSION_MATRIX_PATH,

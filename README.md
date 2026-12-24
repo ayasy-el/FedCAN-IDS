@@ -212,8 +212,7 @@ PYTHONPATH=src python src/eval_mlp_window.py
 | `checkpoints/mlp_window_final.keras` | Final sliding-window MLP model. |
 | `reports/metrics/mlp_classification_report.json` | MLP test classification report. |
 | `reports/metrics/*_classification_report.json` | Accuracy, macro precision, macro recall, macro-F1, and per-class metrics. |
-| `reports/figures/*_confusion_matrix.png` | Percentage confusion matrices by split. |
-| `reports/figures/*_confusion_matrix_counts.png` | Confusion matrices with raw counts. |
+| `reports/figures/*_confusion_matrix.png` | One confusion matrix per split, with the row percentage and raw count in each cell. |
 
 ## Configuration
 

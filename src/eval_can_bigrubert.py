@@ -17,7 +17,7 @@ from utils.eval_reporting import (
     benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
-    calculate_confusion_matrices,
+    calculate_confusion_matrix_counts,
     compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
@@ -67,7 +67,6 @@ METRICS_TEXT_PATH = REPORTS_METRICS_DIR / "can_bigrubert_classification_report.t
 TRAIN_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "can_bigrubert_train_confusion_matrix.png"
 VAL_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "can_bigrubert_val_confusion_matrix.png"
 TEST_CONFUSION_MATRIX_PATH = REPORTS_FIGURES_DIR / "can_bigrubert_test_confusion_matrix.png"
-TEST_CONFUSION_MATRIX_COUNTS_PATH = REPORTS_FIGURES_DIR / "can_bigrubert_test_confusion_matrix_counts.png"
 
 mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(get_experiment_name(mlflow_params))
@@ -172,17 +171,27 @@ if len(val_dataset.y):
     )
 else:
     val_predictions = np.empty(0, dtype=np.int64)
-train_counts, train_matrix = calculate_confusion_matrices(
+train_counts = calculate_confusion_matrix_counts(
     train_dataset.y, train_predictions, len(CLASS_NAMES)
 )
-val_counts, val_matrix = calculate_confusion_matrices(
+val_counts = calculate_confusion_matrix_counts(
     val_dataset.y, val_predictions, len(CLASS_NAMES)
 )
-test_counts, test_matrix = calculate_confusion_matrices(
+test_counts = calculate_confusion_matrix_counts(
     y_true, y_pred, len(CLASS_NAMES)
 )
-save_confusion_matrix_figure(train_matrix, TRAIN_CONFUSION_MATRIX_PATH, CLASS_NAMES, "CAN-BiGRUBERT Train Confusion Matrix", True)
-save_confusion_matrix_figure(val_matrix, VAL_CONFUSION_MATRIX_PATH, CLASS_NAMES, "CAN-BiGRUBERT Validation Confusion Matrix", True)
+save_confusion_matrix_figure(
+    train_counts,
+    TRAIN_CONFUSION_MATRIX_PATH,
+    CLASS_NAMES,
+    "CAN-BiGRUBERT Train Confusion Matrix",
+)
+save_confusion_matrix_figure(
+    val_counts,
+    VAL_CONFUSION_MATRIX_PATH,
+    CLASS_NAMES,
+    "CAN-BiGRUBERT Validation Confusion Matrix",
+)
 
 
 # ==========================================================
@@ -194,8 +203,12 @@ for key in ("accuracy", "precision_macro", "recall_macro", "f1_macro"):
     print(f"{key}: {test_metrics[key]:.4f}")
 print("\nClassification Report\n")
 print(test_metrics["classification_report_text"])
-save_confusion_matrix_figure(test_counts, TEST_CONFUSION_MATRIX_COUNTS_PATH, CLASS_NAMES, "CAN-BiGRUBERT Test Confusion Matrix Counts", False)
-save_confusion_matrix_figure(test_matrix, TEST_CONFUSION_MATRIX_PATH, CLASS_NAMES, "CAN-BiGRUBERT Test Confusion Matrix", True)
+save_confusion_matrix_figure(
+    test_counts,
+    TEST_CONFUSION_MATRIX_PATH,
+    CLASS_NAMES,
+    "CAN-BiGRUBERT Test Confusion Matrix",
+)
 
 
 # ==========================================================
@@ -231,7 +244,6 @@ run_id = log_evaluation_to_mlflow(
     report=full_report,
     report_path=METRICS_JSON_PATH,
     artifact_paths=[
-        TEST_CONFUSION_MATRIX_COUNTS_PATH,
         TEST_CONFUSION_MATRIX_PATH,
         TRAIN_CONFUSION_MATRIX_PATH,
         VAL_CONFUSION_MATRIX_PATH,

@@ -47,43 +47,52 @@ def stratified_sample_indices(y, max_samples: int | None, seed: int) -> np.ndarr
     return selected
 
 
-def calculate_confusion_matrices(y_true, y_pred, num_classes: int):
+def calculate_confusion_matrix_counts(y_true, y_pred, num_classes: int) -> np.ndarray:
+    """Return counts for every class, including classes absent from the split."""
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
     if y_true.size == 0 or y_pred.size == 0:
-        empty = np.zeros((num_classes, num_classes), dtype=int)
-        return empty, empty.astype(float)
-    counts = confusion_matrix(y_true, y_pred, labels=np.arange(num_classes))
-    percentage = (
-        counts.astype(float) / np.maximum(counts.sum(axis=1, keepdims=True), 1) * 100
-    )
-    return counts, percentage
+        return np.zeros((num_classes, num_classes), dtype=int)
+    return confusion_matrix(y_true, y_pred, labels=np.arange(num_classes))
+
 
 def save_confusion_matrix_figure(
-    matrix,
+    counts: np.ndarray,
     path: Path,
     class_names: list[str],
     title: str,
-    percentage: bool,
 ):
-    """Save one confusion matrix figure using the repository's common style."""
-    plt.figure(figsize=(8, 6))
+    """Save row percentages and raw counts together in each cell."""
+    percentages = counts / np.maximum(counts.sum(axis=1, keepdims=True), 1) * 100
+    figsize = (14, 10) if len(class_names) > 7 else (11, 8)
+    fig, ax = plt.subplots(figsize=figsize)
     sns.heatmap(
-        matrix,
-        annot=True,
-        fmt=".2f" if percentage else "d",
+        percentages,
         xticklabels=class_names,
         yticklabels=class_names,
         cmap="Blues",
-        vmin=0 if percentage else None,
-        vmax=100 if percentage else None,
+        vmin=0,
+        vmax=100,
+        ax=ax,
     )
-    plt.xlabel("Predicted")
-    plt.ylabel("True")
-    plt.title(title)
-    plt.tight_layout()
-    plt.savefig(path, dpi=300)
-    plt.close()
+    for row, col in np.ndindex(counts.shape):
+        count = counts[row, col]
+        percentage = percentages[row, col]
+        color = "white" if percentage > 55 else "#262626"
+        if count == 0:
+            color = "#777777"
+        ax.text(
+            col + 0.5, row + 0.36, f"{percentage:.2f}%",
+            ha="center", va="center", fontsize=10, color=color,
+        )
+        ax.text(
+            col + 0.5, row + 0.67, f"({count:,})",
+            ha="center", va="center", fontsize=9, color=color,
+        )
+    ax.set(xlabel="Predicted", ylabel="True", title=title)
+    fig.tight_layout()
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
 
 
 def calculate_classification_metrics(y_true, y_pred, class_names: list[str]):

@@ -22,7 +22,7 @@ from utils.eval_reporting import (
     benchmark_inference_time_ms,
     build_evaluation_report,
     calculate_classification_metrics,
-    calculate_confusion_matrices,
+    calculate_confusion_matrix_counts,
     compute_model_complexity,
     load_best_training_metrics,
     log_evaluation_to_mlflow,
@@ -87,9 +87,6 @@ VAL_CONFUSION_MATRIX_PATH = (
 )
 TEST_CONFUSION_MATRIX_PATH = (
     REPORTS_FIGURES_DIR / "transformer_gru_test_confusion_matrix.png"
-)
-TEST_CONFUSION_MATRIX_COUNTS_PATH = (
-    REPORTS_FIGURES_DIR / "transformer_gru_test_confusion_matrix_counts.png"
 )
 
 mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
@@ -214,23 +211,15 @@ predictions = model.predict(test_tf, verbose=1)
 y_true = test_dataset.y
 y_pred = np.argmax(np.asarray(predictions), axis=-1)
 
-test_confusion_matrix_counts, test_confusion_matrix = (
-    calculate_confusion_matrices(y_true, y_pred, len(CLASS_NAMES))
+test_confusion_matrix_counts = (
+    calculate_confusion_matrix_counts(y_true, y_pred, len(CLASS_NAMES))
 )
 
 save_confusion_matrix_figure(
-    test_confusion_matrix,
+    test_confusion_matrix_counts,
     TEST_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "Transformer-GRU Test Confusion Matrix",
-    percentage=True,
-)
-save_confusion_matrix_figure(
-    test_confusion_matrix_counts,
-    TEST_CONFUSION_MATRIX_COUNTS_PATH,
-    CLASS_NAMES,
-    "Transformer-GRU Test Confusion Matrix (Counts)",
-    percentage=False,
 )
 
 SAMPLE_SIZE = None
@@ -259,33 +248,31 @@ else:
     val_sample_indices = np.empty(0, dtype=np.int64)
     val_sample_predictions = np.empty(0, dtype=np.int64)
 
-train_confusion_matrix_counts, train_confusion_matrix = (
-    calculate_confusion_matrices(
+train_confusion_matrix_counts = (
+    calculate_confusion_matrix_counts(
         train_dataset.y[train_sample_indices],
         train_sample_predictions,
         len(CLASS_NAMES),
     )
 )
-val_confusion_matrix_counts, val_confusion_matrix = (
-    calculate_confusion_matrices(
+val_confusion_matrix_counts = (
+    calculate_confusion_matrix_counts(
         val_dataset.y[val_sample_indices],
         val_sample_predictions,
         len(CLASS_NAMES),
     )
 )
 save_confusion_matrix_figure(
-    train_confusion_matrix,
+    train_confusion_matrix_counts,
     TRAIN_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "Transformer-GRU Train Confusion Matrix",
-    percentage=True,
 )
 save_confusion_matrix_figure(
-    val_confusion_matrix,
+    val_confusion_matrix_counts,
     VAL_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
     "Transformer-GRU Validation Confusion Matrix",
-    percentage=True,
 )
 
 
@@ -337,7 +324,6 @@ run_id = log_evaluation_to_mlflow(
     report=full_report,
     report_path=METRICS_JSON_PATH,
     artifact_paths=[
-        TEST_CONFUSION_MATRIX_COUNTS_PATH,
         TEST_CONFUSION_MATRIX_PATH,
         TRAIN_CONFUSION_MATRIX_PATH,
         VAL_CONFUSION_MATRIX_PATH,
