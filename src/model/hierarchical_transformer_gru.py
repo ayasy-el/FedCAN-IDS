@@ -161,71 +161,6 @@ class GatedFusion(layers.Layer):
         return config
 
 
-@keras.utils.register_keras_serializable(package="hierarchical_transformer_gru")
-class TemporalPositionalEmbedding(layers.Layer):
-    """Adds learnable positional embeddings across the window dimension [B, W, d_model]."""
-
-    def __init__(self, window_size: int = 20, d_model: int = 16, **kwargs):
-        super().__init__(**kwargs)
-        self.window_size = int(window_size)
-        self.d_model = int(d_model)
-        self.pos_embed = layers.Embedding(
-            self.window_size, self.d_model, name="pos_embed"
-        )
-
-    def call(self, inputs):
-        seq_len = tf.shape(inputs)[1]
-        pos_idx = tf.range(seq_len)
-        pos = self.pos_embed(pos_idx)
-        return inputs + pos
-
-    def compute_output_shape(self, input_shape):
-        return tuple(input_shape)
-
-    def get_config(self):
-        config = super().get_config()
-        config.update({"window_size": self.window_size, "d_model": self.d_model})
-        return config
-
-
-@keras.utils.register_keras_serializable(package="hierarchical_transformer_gru")
-class TemporalQueryToken(layers.Layer):
-    """Generates a broadcastable single learnable temporal query token [B, 1, d_model]."""
-
-    def __init__(self, d_model: int = 16, **kwargs):
-        super().__init__(**kwargs)
-        self.d_model = int(d_model)
-
-    def build(self, input_shape):
-        self.query_token = self.add_weight(
-            name="query_token_weight",
-            shape=(1, 1, self.d_model),
-            initializer="random_normal",
-            trainable=True,
-        )
-        super().build(input_shape)
-
-    def call(self, inputs):
-        batch_size = tf.shape(inputs)[0]
-        return tf.tile(self.query_token, [batch_size, 1, 1])
-
-    def compute_output_shape(self, input_shape):
-        return (input_shape[0], 1, self.d_model)
-
-    def get_config(self):
-        config = super().get_config()
-        config.update({"d_model": self.d_model})
-        return config
-
-
-HIERARCHICAL_GRU_VARIANTS = (
-    "baseline",
-    "no_temporal_mha",
-    "gru_last",
-    "temporal_single_query",
-)
-
-
 def build_hierarchical_transformer_gru(
     window_size: int = 20,
     num_features: int = 5,
@@ -236,8 +171,6 @@ def build_hierarchical_transformer_gru(
     dropout: float = 0.2,
     gru_hidden_size: int = 32,
     batch_size: int | None = None,
-    *,
-    variant: str = "baseline",
 ) -> keras.Model:
     """Build Hierarchical Spatio-Temporal Transformer-GRU model with Nibble Lookup Table.
 
@@ -251,11 +184,7 @@ def build_hierarchical_transformer_gru(
         dropout: Dropout rate (default 0.2).
         gru_hidden_size: Hidden units in temporal GRU layer (default 32).
         batch_size: Optional fixed batch size.
-        variant: Baseline, GRU with attention pooling, final GRU state, or
-            temporal positional embedding with 1-query cross-attention (no GRU).
     """
-    if variant not in HIERARCHICAL_GRU_VARIANTS:
-        raise ValueError(f"Unknown hierarchical Transformer-GRU variant: {variant!r}")
     tokens_input = keras.Input(
         shape=(window_size, 19),
         batch_size=batch_size,
@@ -316,62 +245,33 @@ def build_hierarchical_transformer_gru(
     )([frame_seq, features_input])
 
     # -------------------------------------------------------------
-    # 3-4. Temporal Modeling & Aggregation
+    # 3. Recurrent Temporal Modeling (GRU with return_sequences=True)
     # -------------------------------------------------------------
-    if variant == "temporal_single_query":
-        temp_kv = TemporalPositionalEmbedding(
-            window_size=window_size,
-            d_model=d_model,
-            name="temporal_pos_embed",
-        )(fused_seq)  # [B, W, d_model]
-        temp_query = TemporalQueryToken(
-            d_model=d_model,
-            name="temporal_query_token",
-        )(temp_kv)  # [B, 1, d_model]
-        temp_key_dim = max(1, d_model // num_heads)
-        temp_attn = layers.MultiHeadAttention(
-            num_heads=num_heads,
-            key_dim=temp_key_dim,
-            dropout=dropout,
-            name="temporal_cross_attn",
-        )(query=temp_query, value=temp_kv, key=temp_kv)  # [B, 1, d_model]
-        temp_attn = layers.Dropout(
-            dropout, name="temporal_cross_attn_dropout"
-        )(temp_attn)
-        temp_repr = layers.LayerNormalization(epsilon=1e-5, name="temporal_ln")(
-            temp_query + temp_attn
-        )
-        temporal_summary = layers.Reshape(
-            (d_model,), name="squeeze_temporal_query"
-        )(temp_repr)  # [B, d_model]
-    else:
-        rnn_seq = layers.GRU(
-            units=int(gru_hidden_size),
-            return_sequences=variant != "gru_last",
-            name="gru",
-        )(fused_seq)
+    rnn_seq = layers.GRU(
+        units=int(gru_hidden_size),
+        return_sequences=True,
+        name="gru",
+    )(fused_seq)  # [B, W, gru_hidden_size]
 
-        temp_repr = rnn_seq
-        if variant == "baseline":
-            temp_key_dim = max(1, gru_hidden_size // num_heads)
-            temp_attn = layers.MultiHeadAttention(
-                num_heads=num_heads,
-                key_dim=temp_key_dim,
-                dropout=dropout,
-                name="temporal_mha",
-            )(rnn_seq, rnn_seq)
-            temp_attn = layers.Dropout(dropout, name="temporal_mha_dropout")(
-                temp_attn
-            )
-            temp_repr = layers.LayerNormalization(
-                epsilon=1e-5, name="temporal_ln"
-            )(rnn_seq + temp_attn)
+    # -------------------------------------------------------------
+    # 4. Inter-Frame Temporal Attention (Self-Attention across time)
+    # -------------------------------------------------------------
+    temp_key_dim = max(1, gru_hidden_size // num_heads)
+    temp_attn = layers.MultiHeadAttention(
+        num_heads=num_heads,
+        key_dim=temp_key_dim,
+        dropout=dropout,
+        name="temporal_mha",
+    )(rnn_seq, rnn_seq)
+    temp_attn = layers.Dropout(dropout, name="temporal_mha_dropout")(temp_attn)
+    temp_repr = layers.LayerNormalization(epsilon=1e-5, name="temporal_ln")(
+        rnn_seq + temp_attn
+    )
 
-        temporal_summary = temp_repr
-        if variant != "gru_last":
-            temporal_summary = AttentionPooling1D(
-                units=gru_hidden_size, name="temporal_attention_pool"
-            )(temp_repr)
+    # Aggregate sequence across time W -> [B, gru_hidden_size]
+    temporal_summary = AttentionPooling1D(
+        units=gru_hidden_size, name="temporal_attention_pool"
+    )(temp_repr)
 
     # -------------------------------------------------------------
     # 5. Classification Head
@@ -382,13 +282,10 @@ def build_hierarchical_transformer_gru(
         name="classification_head",
     )(temporal_summary)
 
-    model_name = "hierarchical_transformer_gru"
-    if variant != "baseline":
-        model_name = f"{model_name}_{variant}"
     return keras.Model(
         inputs=[tokens_input, features_input],
         outputs=outputs,
-        name=model_name,
+        name="hierarchical_transformer_gru",
     )
 
 

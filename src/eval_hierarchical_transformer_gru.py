@@ -1,6 +1,5 @@
 """Evaluate the Hierarchical Spatio-Temporal CAN-Aware Transformer-GRU model."""
 
-import argparse
 import os
 
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
@@ -21,9 +20,6 @@ from model.hierarchical_transformer_gru import (
     ExtractCLS,
     GatedFusion,
     NibbleFrameTokenizer,
-    TemporalPositionalEmbedding,
-    TemporalQueryToken,
-    HIERARCHICAL_GRU_VARIANTS,
     build_hierarchical_transformer_gru,
     parameter_counts,
 )
@@ -44,13 +40,6 @@ from utils.mlflow_utils import init_mlflow, load_run_id, get_experiment_name, ge
 from utils.metrics import MacroF1Score, MacroPrecision, MacroRecall
 from utils.params import load_params
 from data.task import validate_experiment
-
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--variant", choices=HIERARCHICAL_GRU_VARIANTS, default="baseline")
-variant = parser.parse_args().variant
-model_name = "hierarchical_transformer_gru"
-if variant != "baseline":
-    model_name = f"{model_name}_{variant}"
 
 init_mlflow()
 
@@ -77,11 +66,11 @@ window_size = int(split.get("window_size", 20))
 TRAIN_PATH = f"{dataset_params['processed_dir']}/train.parquet"
 TEST_PATH = f"{dataset_params['processed_dir']}/test.parquet"
 VAL_PATH = f"{dataset_params['processed_dir']}/val.parquet"
-MODEL_PATH = f"checkpoints/{model_name}_best.keras"
+MODEL_PATH = "checkpoints/hierarchical_transformer_gru_best.keras"
 BEST_TRAINING_METRICS_PATH = (
-    f"reports/metrics/{model_name}_best_training_metrics.json"
+    "reports/metrics/hierarchical_transformer_gru_best_training_metrics.json"
 )
-RUN_ID_PATH = f"checkpoints/{model_name}_mlflow_run_id.txt"
+RUN_ID_PATH = "checkpoints/hierarchical_transformer_gru_mlflow_run_id.txt"
 CLASS_NAMES = task["class_names"]
 
 REPORTS_METRICS_DIR = Path("reports/metrics")
@@ -90,19 +79,19 @@ REPORTS_METRICS_DIR.mkdir(parents=True, exist_ok=True)
 REPORTS_FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
 METRICS_JSON_PATH = (
-    REPORTS_METRICS_DIR / f"{model_name}_classification_report.json"
+    REPORTS_METRICS_DIR / "hierarchical_transformer_gru_classification_report.json"
 )
 METRICS_TEXT_PATH = (
-    REPORTS_METRICS_DIR / f"{model_name}_classification_report.txt"
+    REPORTS_METRICS_DIR / "hierarchical_transformer_gru_classification_report.txt"
 )
 TRAIN_CONFUSION_MATRIX_PATH = (
-    REPORTS_FIGURES_DIR / f"{model_name}_train_confusion_matrix.png"
+    REPORTS_FIGURES_DIR / "hierarchical_transformer_gru_train_confusion_matrix.png"
 )
 VAL_CONFUSION_MATRIX_PATH = (
-    REPORTS_FIGURES_DIR / f"{model_name}_val_confusion_matrix.png"
+    REPORTS_FIGURES_DIR / "hierarchical_transformer_gru_val_confusion_matrix.png"
 )
 TEST_CONFUSION_MATRIX_PATH = (
-    REPORTS_FIGURES_DIR / f"{model_name}_test_confusion_matrix.png"
+    REPORTS_FIGURES_DIR / "hierarchical_transformer_gru_test_confusion_matrix.png"
 )
 
 mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
@@ -160,8 +149,6 @@ custom_objects = {
     "NibbleFrameTokenizer": NibbleFrameTokenizer,
     "AttentionPooling1D": AttentionPooling1D,
     "GatedFusion": GatedFusion,
-    "TemporalPositionalEmbedding": TemporalPositionalEmbedding,
-    "TemporalQueryToken": TemporalQueryToken,
 }
 
 try:
@@ -173,7 +160,6 @@ try:
 except Exception:
     model = build_hierarchical_transformer_gru(
         window_size=window_size,
-        variant=variant,
         num_features=model_params.get("num_features", 5),
         num_classes=num_classes,
         d_model=model_params.get("d_model", 16),
@@ -315,7 +301,7 @@ param_counts = parameter_counts(model)
 best_training_metrics = load_best_training_metrics(BEST_TRAINING_METRICS_PATH)
 
 full_report = build_evaluation_report(
-    model_name=model_name,
+    model_name="hierarchical_transformer_gru",
     test_results=test_results,
     class_names=CLASS_NAMES,
     best_training_report=best_training_metrics,

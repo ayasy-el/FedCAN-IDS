@@ -332,6 +332,75 @@ def log_evaluation_to_mlflow(
     return run.info.run_id
 
 
+def _count_einsum_flops(op) -> int | None:
+    """Compute exact 2*MACs FLOPs for a TF Einsum op when all dimensions are static."""
+    eq = op.get_attr("equation").decode("utf-8")
+    if "->" not in eq or "..." in eq:
+        return None
+    lhs, rhs = eq.split("->", 1)
+    in_subs = [s.strip() for s in lhs.split(",")]
+    if len(in_subs) != len(op.inputs):
+        return None
+    dims: dict[str, int] = {}
+    for sub, inp in zip(in_subs, op.inputs):
+        shape = inp.get_shape().as_list()
+        if len(sub) != len(shape):
+            return None
+        for ch, dim in zip(sub, shape):
+            if dim is None:
+                return None
+            if ch in dims and dims[ch] != dim:
+                return None
+            dims[ch] = int(dim)
+    total_idx = set("".join(in_subs)) | set(rhs.strip())
+    if not total_idx:
+        return 0
+    prod = 1
+    for ch in total_idx:
+        prod *= dims[ch]
+    return 2 * prod
+
+
+def _count_unprofiled_ops_flops(graph) -> dict:
+    """Count FLOPs for ops skipped by TF1's ProfileOptionBuilder.float_operation().
+
+    TF1's built-in FLOP registry omits ``Einsum`` (used by Keras
+    ``MultiHeadAttention``) as well as common elementwise activations
+    (``Tanh``, ``Sigmoid``, ``Relu``, ``Rsqrt``, ``Exp``).
+    """
+    activation_cost = {
+        "Relu": 1,
+        "Exp": 1,
+        "Rsqrt": 1,
+        "Sigmoid": 4,
+        "Tanh": 4,
+    }
+    einsum_flops = 0
+    activation_flops = 0
+    uncounted_einsum_ops: list[str] = []
+
+    for op in graph.get_operations():
+        if op.type == "Einsum":
+            op_flops = _count_einsum_flops(op)
+            if op_flops is None:
+                uncounted_einsum_ops.append(op.name)
+            else:
+                einsum_flops += op_flops
+        elif op.type in activation_cost:
+            shape = op.outputs[0].get_shape().as_list()
+            if all(d is not None for d in shape):
+                n_el = 1
+                for d in shape:
+                    n_el *= int(d)
+                activation_flops += n_el * activation_cost[op.type]
+
+    return {
+        "einsum": einsum_flops,
+        "activations": activation_flops,
+        "uncounted_einsum_ops": uncounted_einsum_ops,
+    }
+
+
 def compute_model_complexity(model, model_path: str | Path | None = None) -> dict:
     """Compute Model size (MB), Weights size (MB), and FLOPs."""
     import tensorflow as tf
@@ -350,6 +419,7 @@ def compute_model_complexity(model, model_path: str | Path | None = None) -> dic
         model_size_mb = weights_size_mb
 
     flops_count = None
+    flops_breakdown = None
 
     try:
         if isinstance(model.input, dict):
@@ -387,7 +457,15 @@ def compute_model_complexity(model, model_path: str | Path | None = None) -> dic
                 cmd="op",
                 options=opts,
             )
-            flops_count = int(prof.total_float_ops)
+            tf_flops = int(prof.total_float_ops)
+            extra = _count_unprofiled_ops_flops(graph)
+            flops_count = tf_flops + extra["einsum"] + extra["activations"]
+            flops_breakdown = {
+                "tf_profiler": tf_flops,
+                "einsum": extra["einsum"],
+                "activations": extra["activations"],
+                "uncounted_einsum_ops": extra["uncounted_einsum_ops"],
+            }
     except Exception as e:
         print(f"Notice: Could not compute FLOPs: {e}")
 
@@ -395,6 +473,7 @@ def compute_model_complexity(model, model_path: str | Path | None = None) -> dic
         "model_size_mb": model_size_mb,
         "weights_size_mb": weights_size_mb,
         "flops": flops_count,
+        "flops_breakdown": flops_breakdown,
     }
 
 

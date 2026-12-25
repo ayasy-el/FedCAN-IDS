@@ -648,79 +648,6 @@ stages:
       - reports/figures/hierarchical_transformer_gru_test_confusion_matrix.png:
           cache: false
 
-  train_hierarchical_transformer_gru_ablation:
-    foreach: [no_temporal_mha, gru_last, temporal_single_query]
-    do:
-      cmd: PYTHONPATH=src python src/train_hierarchical_transformer_gru.py --variant ${item}
-      deps:
-        - src/train_hierarchical_transformer_gru.py
-        - src/data/task.py
-        - src/data/transformer_gru_dataset.py
-        - src/data/window_dataset_utils.py
-        - src/model/hierarchical_transformer_gru.py
-        - src/utils/metrics.py
-        - src/utils/params.py
-        - src/utils/mlflow_utils.py
-        - data/processed/current/train.parquet
-        - data/processed/current/val.parquet
-        - data/interim/prepared.parquet
-      params:
-        - prepare
-        - split
-        - model.hierarchical_transformer_gru
-        - training.hierarchical_transformer_gru
-        - mlflow.experiment
-      outs:
-        - checkpoints/hierarchical_transformer_gru_${item}_best.keras:
-            cache: false
-        - checkpoints/hierarchical_transformer_gru_${item}_final.keras:
-            cache: false
-        - checkpoints/hierarchical_transformer_gru_${item}_mlflow_run_id.txt:
-            cache: false
-        - reports/metrics/hierarchical_transformer_gru_${item}_best_training_metrics.json:
-            cache: false
-        - reports/model_summaries/hierarchical_transformer_gru_${item}_model_report.txt:
-            cache: false
-
-  eval_hierarchical_transformer_gru_ablation:
-    foreach: [no_temporal_mha, gru_last, temporal_single_query]
-    do:
-      cmd: PYTHONPATH=src python src/eval_hierarchical_transformer_gru.py --variant ${item}
-      deps:
-        - src/eval_hierarchical_transformer_gru.py
-        - src/data/task.py
-        - src/data/transformer_gru_dataset.py
-        - src/data/window_dataset_utils.py
-        - src/model/hierarchical_transformer_gru.py
-        - src/utils/eval_reporting.py
-        - src/utils/params.py
-        - src/utils/mlflow_utils.py
-        - src/utils/metrics.py
-        - checkpoints/hierarchical_transformer_gru_${item}_best.keras
-        - reports/metrics/hierarchical_transformer_gru_${item}_best_training_metrics.json
-        - data/processed/current/train.parquet
-        - data/processed/current/val.parquet
-        - data/processed/current/test.parquet
-        - data/interim/prepared.parquet
-      params:
-        - prepare
-        - split
-        - model.hierarchical_transformer_gru
-        - training.hierarchical_transformer_gru
-        - mlflow.experiment
-      metrics:
-        - reports/metrics/hierarchical_transformer_gru_${item}_classification_report.json:
-            cache: false
-      outs:
-        - reports/metrics/hierarchical_transformer_gru_${item}_classification_report.txt:
-            cache: false
-        - reports/figures/hierarchical_transformer_gru_${item}_train_confusion_matrix.png:
-            cache: false
-        - reports/figures/hierarchical_transformer_gru_${item}_val_confusion_matrix.png:
-            cache: false
-        - reports/figures/hierarchical_transformer_gru_${item}_test_confusion_matrix.png:
-            cache: false
-
   train_hierarchical_cross_attn_gru:
     cmd: PYTHONPATH=src python src/train_hierarchical_cross_attn_gru.py
     deps:
@@ -790,6 +717,79 @@ stages:
       - reports/figures/hierarchical_cross_attn_gru_val_confusion_matrix.png:
           cache: false
       - reports/figures/hierarchical_cross_attn_gru_test_confusion_matrix.png:
+          cache: false
+
+  train_hierarchical_dual_cross_attn:
+    cmd: PYTHONPATH=src python src/train_hierarchical_dual_cross_attn.py
+    deps:
+      - src/train_hierarchical_dual_cross_attn.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_dual_cross_attn.py
+      - src/model/hierarchical_cross_attn_gru.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/metrics.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_dual_cross_attn
+      - training.hierarchical_dual_cross_attn
+      - mlflow.experiment
+    outs:
+      - checkpoints/hierarchical_dual_cross_attn_best.keras:
+          cache: false
+      - checkpoints/hierarchical_dual_cross_attn_final.keras:
+          cache: false
+      - checkpoints/hierarchical_dual_cross_attn_mlflow_run_id.txt:
+          cache: false
+      - reports/metrics/hierarchical_dual_cross_attn_best_training_metrics.json:
+          cache: false
+      - reports/model_summaries/hierarchical_dual_cross_attn_model_report.txt:
+          cache: false
+
+  eval_hierarchical_dual_cross_attn:
+    cmd: PYTHONPATH=src python src/eval_hierarchical_dual_cross_attn.py
+    deps:
+      - src/eval_hierarchical_dual_cross_attn.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_dual_cross_attn.py
+      - src/model/hierarchical_cross_attn_gru.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/eval_reporting.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - src/utils/metrics.py
+      - checkpoints/hierarchical_dual_cross_attn_best.keras
+      - reports/metrics/hierarchical_dual_cross_attn_best_training_metrics.json
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/processed/current/test.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_dual_cross_attn
+      - training.hierarchical_dual_cross_attn
+      - mlflow.experiment
+    metrics:
+      - reports/metrics/hierarchical_dual_cross_attn_classification_report.json:
+          cache: false
+    outs:
+      - reports/metrics/hierarchical_dual_cross_attn_classification_report.txt:
+          cache: false
+      - reports/figures/hierarchical_dual_cross_attn_train_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_dual_cross_attn_val_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_dual_cross_attn_test_confusion_matrix.png:
           cache: false
 
   train_hat_ids:

@@ -16,8 +16,6 @@ from model.hierarchical_transformer_gru import (
     ExtractCLS,
     GatedFusion,
     NibbleFrameTokenizer,
-    TemporalPositionalEmbedding,
-    TemporalQueryToken,
     build_hierarchical_transformer_gru,
     parameter_counts,
 )
@@ -178,86 +176,3 @@ def test_hierarchical_transformer_gru_serialization():
         pred_after = loaded([dummy_tok, dummy_feat], training=False).numpy()
 
         np.testing.assert_allclose(pred_before, pred_after, atol=1e-5)
-
-
-def test_no_temporal_mha_variant(tmp_path):
-    inputs = [tf.zeros((2, 8, 19), dtype=tf.int32), tf.ones((2, 8, 5))]
-    model = build_hierarchical_transformer_gru(
-        window_size=8, num_classes=3, variant="no_temporal_mha"
-    )
-    gru = model.get_layer("gru")
-    assert gru.return_sequences
-    assert "temporal_mha" not in {layer.name for layer in model.layers}
-    pool = model.get_layer("temporal_attention_pool")
-    assert isinstance(pool, AttentionPooling1D)
-    assert pool.input is gru.output
-
-    expected = model(inputs, training=False).numpy()
-    assert expected.shape == (2, 3)
-    np.testing.assert_allclose(expected.sum(axis=-1), 1.0)
-
-    path = tmp_path / "no_temporal_mha.keras"
-    model.save(path)
-    restored = keras.models.load_model(path, compile=False)
-    np.testing.assert_allclose(restored(inputs, training=False).numpy(), expected)
-
-
-def test_gru_last_variant(tmp_path):
-    inputs = [tf.zeros((2, 8, 19), dtype=tf.int32), tf.ones((2, 8, 5))]
-    model = build_hierarchical_transformer_gru(
-        window_size=8, num_classes=3, variant="gru_last"
-    )
-    gru = model.get_layer("gru")
-    assert not gru.return_sequences
-    assert model.get_layer("classification_head").input is gru.output
-
-    expected = model(inputs, training=False).numpy()
-    assert expected.shape == (2, 3)
-    np.testing.assert_allclose(expected.sum(axis=-1), 1.0, atol=1e-5)
-
-    path = tmp_path / "gru_last.keras"
-    model.save(path)
-    restored = keras.models.load_model(path, compile=False)
-    np.testing.assert_allclose(restored(inputs, training=False).numpy(), expected)
-
-
-def test_temporal_single_query_variant(tmp_path):
-    inputs = [tf.zeros((2, 8, 19), dtype=tf.int32), tf.ones((2, 8, 5))]
-    model = build_hierarchical_transformer_gru(
-        window_size=8, num_classes=3, d_model=16, variant="temporal_single_query"
-    )
-    layer_names = {layer.name for layer in model.layers}
-    assert "gru" not in layer_names
-    assert "temporal_mha" not in layer_names
-    assert "temporal_attention_pool" not in layer_names
-    assert isinstance(
-        model.get_layer("temporal_pos_embed"), TemporalPositionalEmbedding
-    )
-    assert isinstance(model.get_layer("temporal_query_token"), TemporalQueryToken)
-    assert "temporal_cross_attn" in layer_names
-    assert model.get_layer("classification_head").input is model.get_layer(
-        "squeeze_temporal_query"
-    ).output
-
-    expected = model(inputs, training=False).numpy()
-    assert expected.shape == (2, 3)
-    np.testing.assert_allclose(expected.sum(axis=-1), 1.0, atol=1e-5)
-
-    # Verify gradient step flows through temporal positional embedding & query token
-    optimizer = keras.optimizers.Adam(learning_rate=0.01)
-    loss_fn = keras.losses.SparseCategoricalCrossentropy()
-    y_true = tf.constant([0, 2], dtype=tf.int32)
-    with tf.GradientTape() as tape:
-        preds = model(inputs, training=True)
-        loss = loss_fn(y_true, preds)
-    grads = tape.gradient(loss, model.trainable_weights)
-    assert all(g is not None for g in grads)
-    optimizer.apply_gradients(zip(grads, model.trainable_weights))
-
-    expected_after_step = model(inputs, training=False).numpy()
-    path = tmp_path / "temporal_single_query.keras"
-    model.save(path)
-    restored = keras.models.load_model(path, compile=False)
-    np.testing.assert_allclose(
-        restored(inputs, training=False).numpy(), expected_after_step, atol=1e-5
-    )
