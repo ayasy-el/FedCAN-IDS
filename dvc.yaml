@@ -649,7 +649,7 @@ stages:
           cache: false
 
   train_hierarchical_transformer_gru_ablation:
-    foreach: [no_temporal_mha]
+    foreach: [no_temporal_mha, gru_last, temporal_single_query]
     do:
       cmd: PYTHONPATH=src python src/train_hierarchical_transformer_gru.py --variant ${item}
       deps:
@@ -683,7 +683,7 @@ stages:
             cache: false
 
   eval_hierarchical_transformer_gru_ablation:
-    foreach: [no_temporal_mha]
+    foreach: [no_temporal_mha, gru_last, temporal_single_query]
     do:
       cmd: PYTHONPATH=src python src/eval_hierarchical_transformer_gru.py --variant ${item}
       deps:

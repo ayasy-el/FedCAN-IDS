@@ -21,6 +21,8 @@ from model.hierarchical_transformer_gru import (
     ExtractCLS,
     GatedFusion,
     NibbleFrameTokenizer,
+    TemporalPositionalEmbedding,
+    TemporalQueryToken,
     HIERARCHICAL_GRU_VARIANTS,
     build_hierarchical_transformer_gru,
     parameter_counts,
@@ -158,6 +160,8 @@ custom_objects = {
     "NibbleFrameTokenizer": NibbleFrameTokenizer,
     "AttentionPooling1D": AttentionPooling1D,
     "GatedFusion": GatedFusion,
+    "TemporalPositionalEmbedding": TemporalPositionalEmbedding,
+    "TemporalQueryToken": TemporalQueryToken,
 }
 
 try:
