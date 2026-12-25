@@ -64,6 +64,14 @@ def test_transformer_like_dual_cross_attn_structure():
     }
     assert required_names.issubset({layer.name for layer in model.layers})
 
+    # Verify no residual add to constant query tokens before ln1
+    assert model.get_layer("spatial_ln1").input is model.get_layer(
+        "spatial_cross_attn_dropout"
+    ).output
+    assert model.get_layer("temporal_ln1").input is model.get_layer(
+        "temporal_cross_attn_dropout"
+    ).output
+
     # Verify temporal_ln2 feeds squeeze_temporal_query -> classification_head
     assert model.get_layer("squeeze_temporal_query").input is model.get_layer(
         "temporal_ln2"
@@ -203,6 +211,33 @@ def test_forward_gradient_and_serialization():
         )
         pred_after = loaded([x_tok, x_feat], training=False).numpy()
         np.testing.assert_allclose(pred_before, pred_after, atol=1e-5)
+
+
+def test_attention_signal_not_drowned_by_constant_query():
+    """Ensure LayerNorm(attn) preserves strong across-sample variation at init."""
+    tf.random.set_seed(42)
+    rng = np.random.default_rng(42)
+    model = build_hierarchical_dual_cross_attn_transformer(
+        window_size=16,
+        num_features=5,
+        num_classes=4,
+        d_model=16,
+        num_heads=2,
+        dim_feedforward=32,
+        dropout=0.1,
+    )
+    x_tok = tf.constant(rng.integers(0, 16, size=(32, 16, 19)), dtype=tf.int32)
+    x_feat = tf.constant(rng.normal(0.0, 1.0, size=(32, 16, 5)), dtype=tf.float32)
+
+    probe = keras.Model(
+        model.inputs,
+        [model.get_layer("spatial_ln1").output, model.get_layer("temporal_ln1").output],
+    )
+    s_ln1, t_ln1 = probe([x_tok, x_feat], training=False)
+    # Without constant query residual, across-sample std should be substantial
+    # (before the fix: ~0.03 spatial, ~0.10 temporal due to query dominating LayerNorm).
+    assert float(np.mean(np.std(s_ln1.numpy(), axis=0))) > 0.25
+    assert float(np.mean(np.std(t_ln1.numpy(), axis=0))) > 0.15
 
 
 def test_task_contract_registration():

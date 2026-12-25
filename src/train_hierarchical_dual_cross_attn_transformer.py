@@ -98,7 +98,7 @@ with strategy.scope():
         d_model=model_params.get("d_model", 16),
         num_heads=model_params.get("num_heads", 2),
         dim_feedforward=model_params.get("dim_feedforward", 32),
-        dropout=model_params.get("dropout", 0.2),
+        dropout=model_params.get("dropout", 0.1),
     )
 
     optimizer = keras.optimizers.Adam(

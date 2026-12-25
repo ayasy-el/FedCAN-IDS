@@ -106,7 +106,7 @@ model:
     d_model: 16
     num_heads: 2
     dim_feedforward: 32
-    dropout: 0.2
+    dropout: 0.1
     rolling_w: 50
     label_rule: any_attack
 

@@ -13,7 +13,7 @@ Architecture Pipeline:
      -> [B, W, 19, d_model]
    - LearnableQueryToken -> [B, W, 1, d_model]
    - MultiHeadAttention(attention_axes=(2,), dropout=dropout) -> [B, W, 1, d_model]
-   - Dropout + Residual + LayerNorm
+   - Dropout + LayerNorm (no residual to constant query token)
    - FFN: Dense(dim_feedforward, relu) -> Dropout -> Dense(d_model) + Residual + LayerNorm
    - Reshape -> [B, W, d_model]
 4. Gated Multimodal Feature Fusion:
@@ -22,7 +22,7 @@ Architecture Pipeline:
    - TemporalPositionalEmbedding(window_size, d_model) -> [B, W, d_model]
    - TemporalQueryToken -> [B, 1, d_model]
    - MultiHeadAttention(dropout=dropout) -> [B, 1, d_model]
-   - Dropout + Residual + LayerNorm
+   - Dropout + LayerNorm (no residual to constant query token)
    - FFN: Dense(dim_feedforward, relu) -> Dropout -> Dense(d_model) + Residual + LayerNorm
    - Reshape -> [B, d_model]
 6. Classification Head:
@@ -55,7 +55,7 @@ def build_hierarchical_dual_cross_attn_transformer(
     d_model: int = 16,
     num_heads: int = 2,
     dim_feedforward: int = 32,
-    dropout: float = 0.2,
+    dropout: float = 0.1,
     batch_size: int | None = None,
 ) -> keras.Model:
     """Build Transformer-like Hierarchical Dual 1-Query Cross-Attention model (no GRU).
@@ -104,8 +104,10 @@ def build_hierarchical_dual_cross_attn_transformer(
         name="spatial_cross_attn",
     )(query=spatial_query, value=spatial_kv, key=spatial_kv)  # [B, W, 1, d_model]
     spatial_attn = layers.Dropout(dropout, name="spatial_cross_attn_dropout")(spatial_attn)
+    # No residual to constant spatial_query: adding a sample-invariant vector
+    # before LayerNorm drowns out the attention output during early training.
     spatial_x = layers.LayerNormalization(epsilon=1e-5, name="spatial_ln1")(
-        spatial_query + spatial_attn
+        spatial_attn
     )
 
     # FFN runs only on the 1 compressed spatial query token per frame
@@ -150,8 +152,10 @@ def build_hierarchical_dual_cross_attn_transformer(
     temporal_attn = layers.Dropout(dropout, name="temporal_cross_attn_dropout")(
         temporal_attn
     )
+    # No residual to constant temporal_query: keep LayerNorm purely on the
+    # input-dependent attention output while retaining the FFN residual below.
     temporal_x = layers.LayerNormalization(epsilon=1e-5, name="temporal_ln1")(
-        temporal_query + temporal_attn
+        temporal_attn
     )
 
     # FFN runs only on the 1 compressed temporal query token per window
