@@ -101,6 +101,14 @@ model:
     num_heads: 2
     rolling_w: 50
     label_rule: any_attack
+  hierarchical_dual_cross_attn_transformer:
+    num_features: 5
+    d_model: 16
+    num_heads: 2
+    dim_feedforward: 32
+    dropout: 0.2
+    rolling_w: 50
+    label_rule: any_attack
 
 training:
   can_ae_transformer:
@@ -150,10 +158,14 @@ training:
     batch_size: 32
     epochs: 50
     learning_rate: 0.001
+  hierarchical_dual_cross_attn_transformer:
+    batch_size: 32
+    epochs: 50
+    learning_rate: 0.001
 
 mlflow:
   tracking_uri: "http://localhost:5000"
-  experiment: "ayasy/canmirgu"
+  experiment: "ayasy/can-ids-benchmark"
   run_name_style: "descriptive"
 
 federated:

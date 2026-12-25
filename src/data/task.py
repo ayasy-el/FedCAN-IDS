@@ -82,6 +82,7 @@ MODEL_CONTRACTS = {
     "hierarchical_transformer_gru": {"unit": "window"},
     "hierarchical_cross_attn_gru": {"unit": "window"},
     "hierarchical_dual_cross_attn": {"unit": "window"},
+    "hierarchical_dual_cross_attn_transformer": {"unit": "window"},
     "hat_ids": {"unit": "window"},
 }
 
