@@ -1,5 +1,6 @@
 """Train the Hierarchical Spatio-Temporal CAN-Aware Transformer-GRU model."""
 
+import argparse
 import os
 
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
@@ -11,6 +12,7 @@ from data.transformer_gru_dataset import (
     TransformerGRUDataset,
 )
 from model.hierarchical_transformer_gru import (
+    HIERARCHICAL_GRU_VARIANTS,
     build_hierarchical_transformer_gru,
     parameter_counts,
 )
@@ -31,6 +33,13 @@ from utils.mlflow_utils import (
 from utils.params import load_params
 from data.task import validate_experiment
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--variant", choices=HIERARCHICAL_GRU_VARIANTS, default="baseline")
+variant = parser.parse_args().variant
+model_name = "hierarchical_transformer_gru"
+if variant != "baseline":
+    model_name = f"{model_name}_{variant}"
+
 init_mlflow()
 
 
@@ -48,11 +57,11 @@ training = load_params("training.hierarchical_transformer_gru")
 mlflow_params = load_params("mlflow")
 window_size = int(split.get("window_size", 20))
 
-best_path = "checkpoints/hierarchical_transformer_gru_best.keras"
-final_path = "checkpoints/hierarchical_transformer_gru_final.keras"
-run_id_path = "checkpoints/hierarchical_transformer_gru_mlflow_run_id.txt"
-best_metrics_path = "reports/metrics/hierarchical_transformer_gru_best_training_metrics.json"
-report_path = "reports/model_summaries/hierarchical_transformer_gru_model_report.txt"
+best_path = f"checkpoints/{model_name}_best.keras"
+final_path = f"checkpoints/{model_name}_final.keras"
+run_id_path = f"checkpoints/{model_name}_mlflow_run_id.txt"
+best_metrics_path = f"reports/metrics/{model_name}_best_training_metrics.json"
+report_path = f"reports/model_summaries/{model_name}_model_report.txt"
 
 
 # ==========================================================
@@ -93,6 +102,7 @@ strategy = setup_device_strategy()
 with strategy.scope():
     model = build_hierarchical_transformer_gru(
         window_size=window_size,
+        variant=variant,
         num_features=model_params.get("num_features", 5),
         num_classes=num_classes,
         d_model=model_params.get("d_model", 16),
@@ -120,7 +130,7 @@ model.summary()
 
 write_model_report(
     report_path,
-    "hierarchical_transformer_gru",
+    model_name,
     model,
     {
         "dataset": dataset,
@@ -142,9 +152,9 @@ mlflow.set_tracking_uri(get_tracking_uri(mlflow_params))
 mlflow.set_experiment(
     get_experiment_name(mlflow_params)
 )
-with mlflow.start_run(run_name=generate_run_name("hierarchical_transformer_gru")) as run:
+with mlflow.start_run(run_name=generate_run_name(model_name)) as run:
     save_run_id(run.info.run_id, run_id_path)
-    log_standard_params("hierarchical_transformer_gru", model, extra_params=parameter_counts(model))
+    log_standard_params(model_name, model, extra_params=parameter_counts(model))
     log_artifact_organized(report_path, "reports/model_summaries")
 
     callbacks = [

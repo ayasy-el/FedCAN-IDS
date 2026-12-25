@@ -176,3 +176,25 @@ def test_hierarchical_transformer_gru_serialization():
         pred_after = loaded([dummy_tok, dummy_feat], training=False).numpy()
 
         np.testing.assert_allclose(pred_before, pred_after, atol=1e-5)
+
+
+def test_no_temporal_mha_variant(tmp_path):
+    inputs = [tf.zeros((2, 8, 19), dtype=tf.int32), tf.ones((2, 8, 5))]
+    model = build_hierarchical_transformer_gru(
+        window_size=8, num_classes=3, variant="no_temporal_mha"
+    )
+    gru = model.get_layer("gru")
+    assert gru.return_sequences
+    assert "temporal_mha" not in {layer.name for layer in model.layers}
+    pool = model.get_layer("temporal_attention_pool")
+    assert isinstance(pool, AttentionPooling1D)
+    assert pool.input is gru.output
+
+    expected = model(inputs, training=False).numpy()
+    assert expected.shape == (2, 3)
+    np.testing.assert_allclose(expected.sum(axis=-1), 1.0)
+
+    path = tmp_path / "no_temporal_mha.keras"
+    model.save(path)
+    restored = keras.models.load_model(path, compile=False)
+    np.testing.assert_allclose(restored(inputs, training=False).numpy(), expected)

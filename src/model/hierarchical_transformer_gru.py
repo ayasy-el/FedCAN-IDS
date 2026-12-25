@@ -161,6 +161,9 @@ class GatedFusion(layers.Layer):
         return config
 
 
+HIERARCHICAL_GRU_VARIANTS = ("baseline", "no_temporal_mha")
+
+
 def build_hierarchical_transformer_gru(
     window_size: int = 20,
     num_features: int = 5,
@@ -171,6 +174,8 @@ def build_hierarchical_transformer_gru(
     dropout: float = 0.2,
     gru_hidden_size: int = 32,
     batch_size: int | None = None,
+    *,
+    variant: str = "baseline",
 ) -> keras.Model:
     """Build Hierarchical Spatio-Temporal Transformer-GRU model with Nibble Lookup Table.
 
@@ -184,7 +189,10 @@ def build_hierarchical_transformer_gru(
         dropout: Dropout rate (default 0.2).
         gru_hidden_size: Hidden units in temporal GRU layer (default 32).
         batch_size: Optional fixed batch size.
+        variant: Baseline or no temporal self-attention.
     """
+    if variant not in HIERARCHICAL_GRU_VARIANTS:
+        raise ValueError(f"Unknown hierarchical Transformer-GRU variant: {variant!r}")
     tokens_input = keras.Input(
         shape=(window_size, 19),
         batch_size=batch_size,
@@ -256,19 +264,20 @@ def build_hierarchical_transformer_gru(
     # -------------------------------------------------------------
     # 4. Inter-Frame Temporal Attention (Self-Attention across time)
     # -------------------------------------------------------------
-    temp_key_dim = max(1, gru_hidden_size // num_heads)
-    temp_attn = layers.MultiHeadAttention(
-        num_heads=num_heads,
-        key_dim=temp_key_dim,
-        dropout=dropout,
-        name="temporal_mha",
-    )(rnn_seq, rnn_seq)
-    temp_attn = layers.Dropout(dropout, name="temporal_mha_dropout")(temp_attn)
-    temp_repr = layers.LayerNormalization(epsilon=1e-5, name="temporal_ln")(
-        rnn_seq + temp_attn
-    )
+    temp_repr = rnn_seq
+    if variant != "no_temporal_mha":
+        temp_key_dim = max(1, gru_hidden_size // num_heads)
+        temp_attn = layers.MultiHeadAttention(
+            num_heads=num_heads,
+            key_dim=temp_key_dim,
+            dropout=dropout,
+            name="temporal_mha",
+        )(rnn_seq, rnn_seq)
+        temp_attn = layers.Dropout(dropout, name="temporal_mha_dropout")(temp_attn)
+        temp_repr = layers.LayerNormalization(epsilon=1e-5, name="temporal_ln")(
+            rnn_seq + temp_attn
+        )
 
-    # Aggregate sequence across time W -> [B, gru_hidden_size]
     temporal_summary = AttentionPooling1D(
         units=gru_hidden_size, name="temporal_attention_pool"
     )(temp_repr)
@@ -282,10 +291,13 @@ def build_hierarchical_transformer_gru(
         name="classification_head",
     )(temporal_summary)
 
+    model_name = "hierarchical_transformer_gru"
+    if variant != "baseline":
+        model_name = f"{model_name}_{variant}"
     return keras.Model(
         inputs=[tokens_input, features_input],
         outputs=outputs,
-        name="hierarchical_transformer_gru",
+        name=model_name,
     )
 
 
