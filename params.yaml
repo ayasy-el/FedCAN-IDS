@@ -68,15 +68,6 @@ model:
     lstm_hidden_size: 32
     rolling_w: 64
     label_rule: any_attack
-  transformer_gru:
-    num_features: 5
-    d_model: 16
-    num_heads: 2
-    dim_feedforward: 32
-    dropout: 0.2
-    gru_hidden_size: 32
-    rolling_w: 50
-    label_rule: any_attack
   hierarchical_transformer_gru:
     num_features: 5
     d_model: 16
@@ -86,27 +77,13 @@ model:
     gru_hidden_size: 32
     rolling_w: 50
     label_rule: any_attack
-  hierarchical_cross_attn_gru:
+  st_transformer_gru:
     num_features: 5
     d_model: 16
     num_heads: 2
     dim_feedforward: 32
     dropout: 0.2
     gru_hidden_size: 32
-    rolling_w: 50
-    label_rule: any_attack
-  hierarchical_dual_cross_attn:
-    num_features: 5
-    d_model: 16
-    num_heads: 2
-    rolling_w: 50
-    label_rule: any_attack
-  hierarchical_dual_cross_attn_transformer:
-    num_features: 5
-    d_model: 16
-    num_heads: 2
-    dim_feedforward: 32
-    dropout: 0.1
     rolling_w: 50
     label_rule: any_attack
 
@@ -142,23 +119,11 @@ training:
     batch_size: 32
     epochs: 50
     learning_rate: 0.001
-  transformer_gru:
-    batch_size: 32
-    epochs: 50
-    learning_rate: 0.001
   hierarchical_transformer_gru:
     batch_size: 32
     epochs: 50
     learning_rate: 0.001
-  hierarchical_cross_attn_gru:
-    batch_size: 32
-    epochs: 50
-    learning_rate: 0.001
-  hierarchical_dual_cross_attn:
-    batch_size: 32
-    epochs: 50
-    learning_rate: 0.001
-  hierarchical_dual_cross_attn_transformer:
+  st_transformer_gru:
     batch_size: 32
     epochs: 50
     learning_rate: 0.001

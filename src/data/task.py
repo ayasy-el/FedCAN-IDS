@@ -78,11 +78,8 @@ MODEL_CONTRACTS = {
     "can_st_transformer": {"unit": "window"},
     "tct_ids": {"unit": "window"},
     "cnn_lstm": {"unit": "window"},
-    "transformer_gru": {"unit": "window"},
     "hierarchical_transformer_gru": {"unit": "window"},
-    "hierarchical_cross_attn_gru": {"unit": "window"},
-    "hierarchical_dual_cross_attn": {"unit": "window"},
-    "hierarchical_dual_cross_attn_transformer": {"unit": "window"},
+    "st_transformer_gru": {"unit": "window"},
     "hat_ids": {"unit": "window"},
 }
 

@@ -1,4 +1,4 @@
-"""Evaluate the Hierarchical Dual 1-Query Cross-Attention Transformer model."""
+"""Evaluate the Spatio-Temporal Transformer-GRU (st_transformer_gru) model."""
 
 import os
 
@@ -12,13 +12,12 @@ from tensorflow import keras
 
 from data.task import validate_experiment
 from data.transformer_gru_dataset import TransformerGRUDataset
-from model.hierarchical_dual_cross_attn_transformer import (
+from model.st_transformer_gru import (
+    CLSToken,
+    ExtractCLS,
     GatedFusion,
-    LearnableQueryToken,
-    NibbleCrossAttnTokenizer,
-    TemporalPositionalEmbedding,
-    TemporalQueryToken,
-    build_hierarchical_dual_cross_attn_transformer,
+    NibbleFrameTokenizer,
+    build_st_transformer_gru,
     parameter_counts,
 )
 from utils.eval_reporting import (
@@ -50,7 +49,7 @@ init_mlflow()
 # Load params.yaml
 # ==========================================================
 
-MODEL_NAME = "hierarchical_dual_cross_attn_transformer"
+MODEL_NAME = "st_transformer_gru"
 
 params = load_params()
 dataset_params = params["dataset"]
@@ -146,11 +145,10 @@ test_dataset = TransformerGRUDataset(
 # ==========================================================
 
 custom_objects = {
-    "LearnableQueryToken": LearnableQueryToken,
-    "NibbleCrossAttnTokenizer": NibbleCrossAttnTokenizer,
+    "CLSToken": CLSToken,
+    "ExtractCLS": ExtractCLS,
+    "NibbleFrameTokenizer": NibbleFrameTokenizer,
     "GatedFusion": GatedFusion,
-    "TemporalPositionalEmbedding": TemporalPositionalEmbedding,
-    "TemporalQueryToken": TemporalQueryToken,
 }
 
 try:
@@ -160,14 +158,15 @@ try:
         compile=False,
     )
 except Exception:
-    model = build_hierarchical_dual_cross_attn_transformer(
+    model = build_st_transformer_gru(
         window_size=window_size,
         num_features=model_params.get("num_features", 5),
         num_classes=num_classes,
         d_model=model_params.get("d_model", 16),
         num_heads=model_params.get("num_heads", 2),
         dim_feedforward=model_params.get("dim_feedforward", 32),
-        dropout=model_params.get("dropout", 0.1),
+        dropout=model_params.get("dropout", 0.2),
+        gru_hidden_size=model_params.get("gru_hidden_size", 32),
     )
     model.load_weights(MODEL_PATH)
 
@@ -230,7 +229,7 @@ save_confusion_matrix_figure(
     test_confusion_matrix_counts,
     TEST_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
-    "Hierarchical Dual Cross-Attention Transformer Test Confusion Matrix",
+    "ST Transformer-GRU Test Confusion Matrix",
 )
 
 SAMPLE_SIZE = None
@@ -273,13 +272,13 @@ save_confusion_matrix_figure(
     train_confusion_matrix_counts,
     TRAIN_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
-    "Hierarchical Dual Cross-Attention Transformer Train Confusion Matrix",
+    "ST Transformer-GRU Train Confusion Matrix",
 )
 save_confusion_matrix_figure(
     val_confusion_matrix_counts,
     VAL_CONFUSION_MATRIX_PATH,
     CLASS_NAMES,
-    "Hierarchical Dual Cross-Attention Transformer Validation Confusion Matrix",
+    "ST Transformer-GRU Validation Confusion Matrix",
 )
 
 

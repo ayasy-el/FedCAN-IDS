@@ -1,4 +1,4 @@
-"""Train the Hierarchical 1-Query Cross-Attention Transformer-GRU model."""
+"""Train the Spatio-Temporal Transformer-GRU (st_transformer_gru) model."""
 
 import os
 
@@ -9,8 +9,8 @@ from tensorflow import keras
 
 from data.task import validate_experiment
 from data.transformer_gru_dataset import TransformerGRUDataset
-from model.hierarchical_cross_attn_gru import (
-    build_hierarchical_cross_attn_gru,
+from model.st_transformer_gru import (
+    build_st_transformer_gru,
     parameter_counts,
 )
 from utils.metrics import MacroF1Score, MacroPrecision, MacroRecall
@@ -36,7 +36,7 @@ init_mlflow()
 # Load params.yaml
 # ==========================================================
 
-MODEL_NAME = "hierarchical_cross_attn_gru"
+MODEL_NAME = "st_transformer_gru"
 
 params = load_params()
 dataset = params["dataset"]
@@ -91,7 +91,7 @@ monitor = "val_f1_macro" if has_validation else "f1_macro"
 
 strategy = setup_device_strategy()
 with strategy.scope():
-    model = build_hierarchical_cross_attn_gru(
+    model = build_st_transformer_gru(
         window_size=window_size,
         num_features=model_params.get("num_features", 5),
         num_classes=num_classes,
@@ -167,4 +167,4 @@ with mlflow.start_run(run_name=generate_run_name(MODEL_NAME)) as run:
     log_artifact_organized(final_path)
     log_artifact_organized(best_metrics_path)
 
-print("Hierarchical Cross-Attention GRU training finished successfully.")
+print("st_transformer_gru training finished successfully.")
