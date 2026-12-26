@@ -579,6 +579,219 @@ stages:
       - reports/figures/hierarchical_transformer_gru_test_confusion_matrix.png:
           cache: false
 
+  train_hierarchical_transformer_gru_ablation_a:
+    cmd: PYTHONPATH=src python src/train_hierarchical_transformer_gru_ablation.py --variant A
+    deps:
+      - src/train_hierarchical_transformer_gru_ablation.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_transformer_gru_ablation.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/metrics.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_transformer_gru
+      - training.hierarchical_transformer_gru
+      - mlflow.experiment
+    outs:
+      - checkpoints/hierarchical_transformer_gru_ablation_a_best.keras:
+          cache: false
+      - checkpoints/hierarchical_transformer_gru_ablation_a_final.keras:
+          cache: false
+      - checkpoints/hierarchical_transformer_gru_ablation_a_mlflow_run_id.txt:
+          cache: false
+      - reports/metrics/hierarchical_transformer_gru_ablation_a_best_training_metrics.json:
+          cache: false
+      - reports/model_summaries/hierarchical_transformer_gru_ablation_a_model_report.txt:
+          cache: false
+
+  eval_hierarchical_transformer_gru_ablation_a:
+    cmd: PYTHONPATH=src python src/eval_hierarchical_transformer_gru_ablation.py --variant A
+    deps:
+      - src/eval_hierarchical_transformer_gru_ablation.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_transformer_gru_ablation.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/eval_reporting.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - src/utils/metrics.py
+      - checkpoints/hierarchical_transformer_gru_ablation_a_best.keras
+      - reports/metrics/hierarchical_transformer_gru_ablation_a_best_training_metrics.json
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/processed/current/test.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_transformer_gru
+      - training.hierarchical_transformer_gru
+      - mlflow.experiment
+    metrics:
+      - reports/metrics/hierarchical_transformer_gru_ablation_a_classification_report.json:
+          cache: false
+    outs:
+      - reports/metrics/hierarchical_transformer_gru_ablation_a_classification_report.txt:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_a_train_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_a_val_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_a_test_confusion_matrix.png:
+          cache: false
+
+  train_hierarchical_transformer_gru_ablation_b:
+    cmd: PYTHONPATH=src python src/train_hierarchical_transformer_gru_ablation.py --variant B
+    deps:
+      - src/train_hierarchical_transformer_gru_ablation.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_transformer_gru_ablation.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/metrics.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_transformer_gru
+      - training.hierarchical_transformer_gru
+      - mlflow.experiment
+    outs:
+      - checkpoints/hierarchical_transformer_gru_ablation_b_best.keras:
+          cache: false
+      - checkpoints/hierarchical_transformer_gru_ablation_b_final.keras:
+          cache: false
+      - checkpoints/hierarchical_transformer_gru_ablation_b_mlflow_run_id.txt:
+          cache: false
+      - reports/metrics/hierarchical_transformer_gru_ablation_b_best_training_metrics.json:
+          cache: false
+      - reports/model_summaries/hierarchical_transformer_gru_ablation_b_model_report.txt:
+          cache: false
+
+  eval_hierarchical_transformer_gru_ablation_b:
+    cmd: PYTHONPATH=src python src/eval_hierarchical_transformer_gru_ablation.py --variant B
+    deps:
+      - src/eval_hierarchical_transformer_gru_ablation.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_transformer_gru_ablation.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/eval_reporting.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - src/utils/metrics.py
+      - checkpoints/hierarchical_transformer_gru_ablation_b_best.keras
+      - reports/metrics/hierarchical_transformer_gru_ablation_b_best_training_metrics.json
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/processed/current/test.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_transformer_gru
+      - training.hierarchical_transformer_gru
+      - mlflow.experiment
+    metrics:
+      - reports/metrics/hierarchical_transformer_gru_ablation_b_classification_report.json:
+          cache: false
+    outs:
+      - reports/metrics/hierarchical_transformer_gru_ablation_b_classification_report.txt:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_b_train_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_b_val_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_b_test_confusion_matrix.png:
+          cache: false
+
+  train_hierarchical_transformer_gru_ablation_c:
+    cmd: PYTHONPATH=src python src/train_hierarchical_transformer_gru_ablation.py --variant C
+    deps:
+      - src/train_hierarchical_transformer_gru_ablation.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_transformer_gru_ablation.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/metrics.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_transformer_gru
+      - training.hierarchical_transformer_gru
+      - mlflow.experiment
+    outs:
+      - checkpoints/hierarchical_transformer_gru_ablation_c_best.keras:
+          cache: false
+      - checkpoints/hierarchical_transformer_gru_ablation_c_final.keras:
+          cache: false
+      - checkpoints/hierarchical_transformer_gru_ablation_c_mlflow_run_id.txt:
+          cache: false
+      - reports/metrics/hierarchical_transformer_gru_ablation_c_best_training_metrics.json:
+          cache: false
+      - reports/model_summaries/hierarchical_transformer_gru_ablation_c_model_report.txt:
+          cache: false
+
+  eval_hierarchical_transformer_gru_ablation_c:
+    cmd: PYTHONPATH=src python src/eval_hierarchical_transformer_gru_ablation.py --variant C
+    deps:
+      - src/eval_hierarchical_transformer_gru_ablation.py
+      - src/data/task.py
+      - src/data/transformer_gru_dataset.py
+      - src/data/window_dataset_utils.py
+      - src/model/hierarchical_transformer_gru_ablation.py
+      - src/model/hierarchical_transformer_gru.py
+      - src/utils/eval_reporting.py
+      - src/utils/params.py
+      - src/utils/mlflow_utils.py
+      - src/utils/metrics.py
+      - checkpoints/hierarchical_transformer_gru_ablation_c_best.keras
+      - reports/metrics/hierarchical_transformer_gru_ablation_c_best_training_metrics.json
+      - data/processed/current/train.parquet
+      - data/processed/current/val.parquet
+      - data/processed/current/test.parquet
+      - data/interim/prepared.parquet
+    params:
+      - prepare
+      - split
+      - model.hierarchical_transformer_gru
+      - training.hierarchical_transformer_gru
+      - mlflow.experiment
+    metrics:
+      - reports/metrics/hierarchical_transformer_gru_ablation_c_classification_report.json:
+          cache: false
+    outs:
+      - reports/metrics/hierarchical_transformer_gru_ablation_c_classification_report.txt:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_c_train_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_c_val_confusion_matrix.png:
+          cache: false
+      - reports/figures/hierarchical_transformer_gru_ablation_c_test_confusion_matrix.png:
+          cache: false
+
   train_st_transformer_gru:
     cmd: PYTHONPATH=src python src/train_st_transformer_gru.py
     deps:
